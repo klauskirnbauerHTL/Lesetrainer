@@ -6,7 +6,6 @@
 
 const STORE_KEY = 'lesetrainer.v1';
 const ROUND_LEN = 8;
-const AVATARS = ['🦊', '🐼', '🐨', '🐯', '🦁', '🐸', '🐰', '🐻', '🐱', '🐶', '🦄', '🐲'];
 
 const TOPICS = {
   silben: {
@@ -100,7 +99,10 @@ const BADGES = [
   { id: 'days3', icon: '📅', name: 'Dranbleiber', desc: 'An 3 Tagen gelesen', test: p => p.days >= 3 },
   { id: 'days10', icon: '🗓️', name: 'Lesefan', desc: 'An 10 Tagen gelesen', test: p => p.days >= 10 },
   { id: 'tirol', icon: '🏔️', name: 'Bergsteiger', desc: 'Auf der Lesereise Tirol erreicht', test: p => p.stars >= REISE[3].need },
-  { id: 'wien', icon: '🎡', name: 'Ziel Wien', desc: 'Die ganze Lesereise geschafft', test: p => p.stars >= REISE[REISE.length - 1].need }
+  { id: 'wien', icon: '🎡', name: 'Ziel Wien', desc: 'Die ganze Lesereise geschafft', test: p => p.stars >= REISE[REISE.length - 1].need },
+  { id: 'shop1', icon: '🛍️', name: 'Erster Einkauf', desc: 'Das erste Teil im Shop gekauft', test: p => p.schrank.length >= 1 },
+  { id: 'shop10', icon: '👗', name: 'Modeprofi', desc: '10 Teile im Kleiderschrank', test: p => p.schrank.length >= 10 },
+  { id: 'shop30', icon: '👑', name: 'Sammelkönig', desc: '30 Teile im Kleiderschrank', test: p => p.schrank.length >= 30 }
 ];
 
 const OWL_TIPS = [
@@ -110,7 +112,9 @@ const OWL_TIPS = [
   'Fehler sind nicht schlimm. Du bekommst immer einen zweiten Versuch.',
   'Tippe auf deine Figur oben, dann siehst du die Lesereise.',
   'Die erste Runde am Tag bringt einen Extrastern!',
-  'Lies leise mit den Lippen mit, das macht es leichter.'
+  'Lies leise mit den Lippen mit, das macht es leichter.',
+  'Für jede richtige Antwort gibt es eine Lesemünze. Schau doch einmal im Shop vorbei!',
+  'Auf der Lesereise schaltest du besondere Sachen für den Kleiderschrank frei.'
 ];
 const PRAISE = ['Super!', 'Toll gelesen!', 'Richtig!', 'Bravo!', 'Klasse!', 'Genau!', 'Spitze!'];
 
@@ -134,8 +138,22 @@ function newProfile(name, avatar) {
     hist: {},       // letzte Runden je Übung für die automatische Anpassung
     log: [],        // letzte Runden (für die Lehrkraft)
     fixLevel: 0,    // 0 = automatisch, 1–3 = von der Lehrkraft festgelegt
-    laut: []        // Lautlesen: { d, t, id, sec, wpm, err, wcpm }
+    laut: [],       // Lautlesen: { d, t, id, sec, wpm, err, wcpm }
+    figur: figurFromEmoji(avatar), // Spielfigur: { art, an: { bereich: teil } }
+    coins: 20,      // Lesemünzen für den Shop (20 zum Start)
+    schrank: []     // gekaufte Teile
   };
+}
+
+/* Ältere Profile ergänzen. Wer schon gelesen hat, bekommt beim ersten Laden
+   ein Willkommensgeschenk: 20 Münzen plus 2 je gesammeltem Stern. */
+function migrateProfile(raw) {
+  const p = Object.assign(newProfile(raw.name, raw.avatar), raw);
+  if (!('coins' in raw)) p.coins = 20 + 2 * (raw.stars || 0);
+  if (!p.figur || !ARTEN[p.figur.art]) p.figur = figurFromEmoji(p.avatar);
+  if (p.figur) p.figur.an = Object.assign({}, p.figur.an);
+  if (!Array.isArray(p.schrank)) p.schrank = [];
+  return p;
 }
 
 function emptyCustom() {
@@ -151,7 +169,7 @@ function loadState() {
     const raw = localStorage.getItem(STORE_KEY);
     if (!raw) return defaultState();
     const s = Object.assign(defaultState(), JSON.parse(raw));
-    s.profiles = (s.profiles || []).map(p => Object.assign(newProfile(p.name, p.avatar), p));
+    s.profiles = (s.profiles || []).map(migrateProfile);
     s.custom = Object.assign(emptyCustom(), s.custom);
     return s;
   } catch (e) {
@@ -282,7 +300,7 @@ function confetti(amount = 90) {
 /* =========================================================
    Profile
    ========================================================= */
-let pickedAvatar = AVATARS[0];
+let pickedArt = ART_IDS[0];
 
 function renderProfiles() {
   const list = $('profileList');
@@ -291,7 +309,8 @@ function renderProfiles() {
     const card = el('div', 'profile');
     card.setAttribute('role', 'button');
     card.tabIndex = 0;
-    const av = el('div', 'avatar mid', p.avatar);
+    const av = el('div', 'avatar mid');
+    setAvatar(av, p, 'kopf');
     card.append(av, el('div', 'p-name', p.name), el('div', 'p-stars', p.stars + ' ⭐'));
     const del = el('button', 'p-del', '🗑️');
     del.type = 'button';
@@ -334,18 +353,21 @@ function askDelete(card, p) {
 function renderAvatarPick() {
   const box = $('avatarPick');
   box.innerHTML = '';
-  AVATARS.forEach(a => {
-    const b = el('button', '', a);
+  ART_IDS.forEach(a => {
+    const b = el('button', 'art-btn');
     b.type = 'button';
+    b.innerHTML = figurSVG({ art: a, an: {} }, { vb: '8 -4 184 184', noShadow: true });
+    b.setAttribute('aria-label', ARTEN[a].name);
+    b.title = ARTEN[a].name;
     b.setAttribute('role', 'radio');
-    b.setAttribute('aria-checked', a === pickedAvatar);
-    b.addEventListener('click', () => { pickedAvatar = a; sfx.tap(); renderAvatarPick(); });
+    b.setAttribute('aria-checked', a === pickedArt);
+    b.addEventListener('click', () => { pickedArt = a; sfx.tap(); renderAvatarPick(); });
     box.append(b);
   });
 }
 
 function openNewProfile() {
-  pickedAvatar = AVATARS[state.profiles.length % AVATARS.length];
+  pickedArt = ART_IDS[state.profiles.length % ART_IDS.length];
   $('nameInput').value = '';
   $('newProfileCard').hidden = false;
   $('newProfileBtn').hidden = true;
@@ -363,7 +385,7 @@ function saveNewProfile() {
     input.focus();
     return;
   }
-  const p = newProfile(name, pickedAvatar);
+  const p = newProfile(name, ARTEN[pickedArt].emoji);
   state.profiles.push(p);
   sfx.good();
   if (addFromTeacher) {
@@ -390,7 +412,10 @@ function goHome() {
 
 function renderHome() {
   const p = profile();
-  $('homeAvatar').textContent = p.avatar;
+  setAvatar($('homeAvatar'), p);
+  $('homeCoins').textContent = p.coins;
+  $('shopCoinsHome').textContent = p.coins;
+  $('shopBtn').classList.toggle('pulse', !p.figur);
   $('homeName').textContent = p.name;
   $('homeStars').textContent = p.stars;
 
@@ -416,7 +441,8 @@ function renderHome() {
   });
 
   let msg;
-  if (p.rounds === 0) msg = 'Hallo ' + p.name + '! Ich bin Lilli, die Leseeule. Such dir eine Übung aus!';
+  if (!p.figur) msg = 'Neu, ' + p.name + ': Im Kleiderschrank suchst du dir eine Spielfigur aus und ziehst sie an!';
+  else if (p.rounds === 0) msg = 'Hallo ' + p.name + '! Ich bin Lilli, die Leseeule. Für jede Runde bekommst du Lesemünzen. Damit kaufst du lustige Sachen für deine Figur!';
   else if (p.lastDay !== today()) msg = 'Schön, dass du da bist, ' + p.name + '! Die erste Runde heute bringt einen Extrastern.';
   else msg = pick(OWL_TIPS);
   $('owlBubble').textContent = msg;
@@ -631,7 +657,7 @@ function startGame(topic = setupTopic, level = setupLevel) {
 function beginRound() {
   const p = profile();
   const { topic, level } = game;
-  $('gameAvatar').textContent = p.avatar;
+  setAvatar($('gameAvatar'), p, 'kopf');
   $('gameTopic').textContent = TOPICS[topic].name + ' ';
   $('gameTopic').append(el('small', '', '★' + level));
   $('points').textContent = '0';
@@ -927,7 +953,7 @@ function fmtTime(sec) {
 function openReading(t) {
   const p = profile();
   reading = { text: t, part: 0, focus: 0, focusOn: !!reading?.focusOn, big: !!reading?.big, start: 0, sec: 0, helped: false };
-  $('readAvatar').textContent = p.avatar;
+  setAvatar($('readAvatar'), p, 'kopf');
   $('readTitle').textContent = t.titel;
   $('introEmoji').textContent = t.e;
   $('introTitle').textContent = t.titel;
@@ -1122,6 +1148,12 @@ function endGame() {
     rewards.push(['', '☀️ Tagesbonus: +1 Extrastern']);
   }
 
+  // Lesemünzen: 1 je gleich richtiger Antwort, 2 je Stern, 5 Tagesbonus, Lautlesen 6 dazu
+  const firstRight = game.results.filter(r => r === true).length;
+  const coins = firstRight + 2 * stars + 5 * bonus + (game.topic === 'laut' ? 6 : 0);
+  p.coins = (p.coins || 0) + coins;
+  rewards.unshift(['coin', '🪙 +' + coins + ' Lesemünzen · Du hast jetzt ' + p.coins + ' 🪙']);
+
   const before = travelIndex(p.stars);
   p.stars += stars + bonus;
   p.points += game.points;
@@ -1185,6 +1217,9 @@ function endGame() {
   saveState();
   lastRound = { topic: game.topic, level: game.level };
 
+  const rf = $('resultFigur');
+  rf.hidden = !p.figur;
+  if (p.figur) rf.innerHTML = figurSVG(p.figur, { happy: true, vb: '-10 -10 220 262' });
   $('resultTitle').textContent = stars === 3 ? 'Fantastisch, ' + p.name + '!' : stars === 2 ? 'Gut gemacht, ' + p.name + '!' : 'Geschafft, ' + p.name + '!';
   const st = $('resultStars');
   st.innerHTML = '';
@@ -1395,9 +1430,15 @@ function renderKidDetail() {
   if (!p) return;
   const card = el('section', 'card kid-card');
   const head = el('div', 'kid-head');
-  head.append(el('div', 'avatar mid', p.avatar));
+  const kav = el('div', 'avatar mid');
+  setAvatar(kav, p);
+  head.append(kav);
   const hn = el('div');
-  hn.append(el('h2', '', p.name), el('div', 'hint', p.stars + ' Sterne · ' + p.rounds + ' Runden · an ' + p.days + (p.days === 1 ? ' Tag' : ' Tagen') + ' gelesen · ' + p.badges.length + ' Abzeichen'));
+  hn.append(el('h2', '', p.name), el('div', 'hint', p.stars + ' Sterne · ' + p.rounds + ' Runden · an ' + p.days + (p.days === 1 ? ' Tag' : ' Tagen') + ' gelesen · ' + p.badges.length + ' Abzeichen · ' + p.coins + ' 🪙 · ' + p.schrank.length + ' Teile im Kleiderschrank'));
+  const gift = el('button', 'btn btn-soft gift-btn', '🎁 10 Münzen schenken');
+  gift.type = 'button';
+  gift.addEventListener('click', () => { p.coins += 10; saveState(); toast('🎁 ' + p.name + ' hat jetzt ' + p.coins + ' 🪙'); renderKidDetail(); });
+  hn.append(gift);
   head.append(hn);
   card.append(head);
 

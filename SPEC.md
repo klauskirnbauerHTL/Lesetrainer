@@ -2,7 +2,7 @@
 
 Lesetraining als WebApp für österreichische Volksschulkinder der **3. Klasse**, besonders für Kinder mit **Aufholbedarf**, aber mit Schwierigkeitsstufen auch für schon sichere Leserinnen und Leser.
 
-Stand: Dezember 2026 · Status: Stufe 1 fertig, Stufe 2 und 3 umgesetzt (Pull Requests)
+Stand: Dezember 2026 · Status: Stufen 1 bis 3 fertig, Stufe 4 (Spielfiguren & Kleiderschrank) umgesetzt
 
 ---
 
@@ -11,7 +11,7 @@ Stand: Dezember 2026 · Status: Stufe 1 fertig, Stufe 2 und 3 umgesetzt (Pull Re
 | Grundsatz | Bedeutung |
 |---|---|
 | **Keine Cloud** | Reine WebApp (HTML, CSS, JavaScript). Alle Daten bleiben im `localStorage` des Geräts. Es gibt keine Anmeldung, keinen Server, keine Analyse-Tools und keine Daten, die das Gerät verlassen. |
-| **Keine externen Abrufe** | Schriften liegen im Repo (keine Google-Fonts-Abfrage), Bilder sind Emojis. Die App funktioniert auch offline, sobald sie geladen ist. |
+| **Keine externen Abrufe** | Schriften liegen im Repo (keine Google-Fonts-Abfrage), Bilder sind Emojis, Spielfiguren und Kleidung sind im Code gezeichnete SVG-Grafiken. Die App funktioniert auch offline, sobald sie geladen ist. |
 | **Kein Build** | `index.html` öffnen genügt. Veröffentlichung über GitHub Pages möglich (wie beim MatheTrainer). |
 | **Spielerisch** | Optik und Belohnungen im Stil des MatheTrainers: Spielfigur, Sterne, Abzeichen, Konfetti, Töne. |
 | **Kurze Einheiten** | Eine Runde dauert 3 bis 5 Minuten (8 Aufgaben), eine Sitzung 5 bis 10 Minuten. |
@@ -83,7 +83,7 @@ Das Kind wählt einen der Lesetexte, liest ihn laut vor und startet und stoppt s
 
 ## 5. Spielwelt und Motivation (Stufe 1)
 
-- **Spielfigur:** Das Kind wählt eine Figur (Emoji-Tiere wie beim MatheTrainer).
+- **Spielfigur:** Das Kind wählt eine Figur (seit Stufe 4 gezeichnete Tiere zum Anziehen, siehe Kleiderschrank).
 - **Lilli, die Leseeule 🦉** begleitet das Kind, erklärt Übungen und lobt.
 - **Lesereise durch Österreich:** Mit gesammelten Sternen reist das Kind durch die 9 Bundesländer, von Burgenland bis Wien. Jedes Bundesland hat ein eigenes Symbol (Neusiedler See, Kürbis, Wörthersee, Berge, Käse, Mozart, Donau, Burg, Riesenrad).
 - **Sterne:** Jede Runde bringt 1 bis 3 Sterne (nach Anzahl der Fehler).
@@ -144,11 +144,24 @@ Alle Inhalte stehen in einer eigenen Datei (`js/data.js`), damit sie leicht erg�
 - **Export und Import** des Fortschritts und der eigenen Inhalte als JSON-Datei (z. B. für Gerätewechsel), ganz ohne Cloud
 - Optional: Installierbar als App (PWA mit Offline-Cache)
 
+### Stufe 4 – Spielfiguren & Kleiderschrank ✅ umgesetzt
+- **11 Spielfiguren** als SVG gezeichnet (keine Bilddateien): Eule, Igel, Fuchs, Murmeltier, Drache, Hase, Katze, Pinguin, Kuh, Einhorn, Bär. Das Tier kann jederzeit gratis gewechselt werden.
+- **Lesemünzen 🪙** am Ende jeder Runde: 1 Münze je gleich richtiger Antwort, 2 je Stern, 5 mit dem Tagesbonus, beim Lautlesen 6 extra. Eine gute Runde bringt etwa 15 Münzen.
+- **Shop und Kleiderschrank** mit 135 Teilen in 10 Bereichen: Hüte, Gesicht, Hals, Gewand, Rücken, Schuhe, In der Hand, Freunde, Hintergrund, Fellfarbe. Preise 8 bis 80 Münzen. Jedes Teil kann vor dem Kauf anprobiert werden.
+- **Österreich-Teile** (rot-weiß-rotes Fähnchen), z. B. Kipferl-Krone, Lederhose, Dirndl, Tiroler Hut mit Gamsbart, Haferlschuhe, Lebkuchenherz, Kuhglocke, Mozart-Perücke, Sachertorten-Hut, Leberkässemmel, Eis-Stanitzel, Hasen-Patschen, Krampus-Hörner, Prater-Riesenrad, Christkindlmarkt.
+- **Freischalten über die Lesereise:** Jedes Bundesland schaltet passende Teile frei (Burgenland Storchennest, Steiermark Kürbis-Hut, Kärnten Taucherbrille und Wörthersee, Tirol Tiroler Hut und Ski, Vorarlberg Käse-Hut und Kuhglocke, Salzburg Mozart-Perücke und Geige, Oberösterreich Kapitänsmütze, Niederösterreich Ritterrüstung, Wien Sachertorten-Hut, Opernball-Gewand und Riesenrad).
+- **Seltene Teile über Abzeichen:** z. B. Goldener Lese-Umhang (Superleser), Lilli als Begleiterin (Leseratte), Goldschuhe (Lesefeuer), Raumanzug und Raumhelm (Entdecker), Gold- und Regenbogen-Fell.
+- Neue Abzeichen: Erster Einkauf, Modeprofi (10 Teile), Sammelkönig (30 Teile).
+- Die Figur jubelt auf dem Ergebnisbildschirm mit. **Foto** speichert ein PNG der Figur auf dem Gerät.
+- **Lehrkraft:** sieht Figur, Münzen und Anzahl der Teile je Kind und kann 10 Münzen schenken.
+- **Bestehende Profile** bekommen beim ersten Start ein Willkommensgeschenk (20 Münzen plus 2 je bisher gesammeltem Stern). Profile mit Fuchs, Hase, Katze, Drache, Einhorn oder Bär bekommen gleich die passende Figur; die anderen suchen sich ihre Figur im Kleiderschrank aus.
+- Alles bleibt im `localStorage` und ist in der Sicherung enthalten.
+
 ## 10. Technik
 
 | Thema | Lösung |
 |---|---|
-| Aufbau | `index.html`, `css/style.css`, `js/data.js` (Wörter und Sätze), `js/welten.js` (Welten, Lesetexte, Geschichten), `js/app.js` (Logik), `js/extras.js` (Stufe 3), `sw.js`, `manifest.webmanifest`, `icons/`, `fonts/` |
+| Aufbau | `index.html`, `css/style.css`, `js/data.js` (Wörter und Sätze), `js/welten.js` (Welten, Lesetexte, Geschichten), `js/figuren.js` (Spielfiguren und Kleidung als SVG), `js/app.js` (Logik), `js/shop.js` (Kleiderschrank & Shop), `js/extras.js` (Stufe 3), `sw.js`, `manifest.webmanifest`, `icons/`, `fonts/` |
 | Speicher | `localStorage`, Schlüssel `lesetrainer.v1`, ein JSON-Objekt mit allen Profilen; Versionsfeld für spätere Migration |
 | Geräte | Tablet und PC, Bedienung per Touch und Maus; ab 360 px Breite |
 | Browser | aktuelle Versionen von Chrome, Edge, Safari, Firefox |

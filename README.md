@@ -19,6 +19,7 @@ Jede Übung gibt es in drei Schwierigkeitsstufen (Stern 1 bis 3), 8 Aufgaben pro
 ## Funktionen
 
 - **Mehrere Kinderprofile** auf einem Gerät (Vorname + Spielfigur)
+- **Spielfiguren & Kleiderschrank** 👕: 11 gezeichnete Tiere, Lesemünzen für jede Runde und ein Shop mit 135 Teilen, viele davon österreichisch (Kipferl-Krone, Lederhose, Dirndl, Tiroler Hut …); besondere Teile werden auf der Lesereise und mit Abzeichen freigeschaltet
 - **6 Sachunterricht-Welten** (Wald, Bauernhof, Österreich, Jahreszeiten, Mein Körper, Jause & Essen) mit eigenen Farben; passende Wörter und Texte kommen bevorzugt dran
 - **Automatische Stufenanpassung** nach zwei Runden mit 3 Sternen bzw. 1 Stern
 - **Lehrkraft-Ansicht** mit PIN: Klassenübersicht, Sterne je Übung, Lesetempo mit Kurve, schwierige Wörter, letzte Runden, Stufe festlegen
