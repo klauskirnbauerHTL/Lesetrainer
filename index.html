@@ -32,7 +32,7 @@
     <section class="card" id="newProfileCard" hidden>
       <h2>Neues Kind</h2>
       <input id="nameInput" class="name-input" type="text" maxlength="16" placeholder="Vorname" autocomplete="off">
-      <p class="hint">Wähle deine Spielfigur:</p>
+      <p class="hint">Wähle deine Spielfigur (du kannst sie später im Kleiderschrank anziehen):</p>
       <div class="avatar-pick" id="avatarPick" role="radiogroup" aria-label="Spielfigur"></div>
       <div class="row">
         <button type="button" class="btn btn-soft" id="cancelProfileBtn">Abbrechen</button>
@@ -185,12 +185,18 @@
       <div class="avatar big" id="homeAvatar"></div>
       <div class="level-info">
         <div class="player-name" id="homeName"></div>
-        <div class="star-count"><span id="homeStars">0</span> ⭐ gesammelt</div>
+        <div class="star-count"><span id="homeStars">0</span> ⭐ gesammelt · <span id="homeCoins">0</span> 🪙</div>
         <div class="bar"><div class="bar-fill" id="travelBar"></div></div>
         <div class="level-next" id="travelNext"></div>
       </div>
       <div class="map" id="map" aria-label="Lesereise durch Österreich"></div>
     </section>
+
+    <button type="button" class="shop-btn" id="shopBtn">
+      <span class="shop-icon">👕</span>
+      <span class="shop-txt"><strong>Kleiderschrank &amp; Shop</strong><small>Figur anziehen, Sachen kaufen</small></span>
+      <b class="coin-pill"><span id="shopCoinsHome">0</span> 🪙</b>
+    </button>
 
     <div class="owl-talk">
       <div class="owl">🦉</div>
@@ -265,6 +271,7 @@
   <!-- ===================== ERGEBNIS ===================== -->
   <main id="screen-result" class="screen">
     <section class="card result">
+      <div class="result-figur" id="resultFigur" hidden></div>
       <h1 id="resultTitle"></h1>
       <div class="big-stars" id="resultStars"></div>
       <p class="result-line" id="resultLine"></p>
@@ -274,6 +281,32 @@
     <button type="button" class="btn btn-go" id="againBtn">Nochmal 🔁</button>
     <button type="button" class="btn btn-soft" id="advBtn" hidden></button>
     <button type="button" class="btn btn-soft" id="homeBtn">Zur Übersicht 🏠</button>
+  </main>
+
+  <!-- ===================== KLEIDERSCHRANK & SHOP ===================== -->
+  <main id="screen-shop" class="screen">
+    <div class="setup-head">
+      <button type="button" class="back" id="shopBackBtn" aria-label="Zurück">←</button>
+      <h1>👕 Kleiderschrank</h1>
+      <b class="coin-pill big" id="shopCoins">0 🪙</b>
+    </div>
+
+    <section class="card shop-stage">
+      <div class="stage" id="shopStage"></div>
+      <div class="stage-info">
+        <div class="stage-name" id="shopName"></div>
+        <p class="stage-desc" id="shopDesc"></p>
+        <button type="button" class="btn btn-go" id="shopAction" hidden></button>
+        <div class="stage-tools">
+          <button type="button" class="tool-btn" id="shopUndress">🧺 Alles ausziehen</button>
+          <button type="button" class="tool-btn" id="shopPhoto">📸 Foto</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="shop-tabs" id="shopTabs" role="tablist"></div>
+    <div class="shop-filter" id="shopFilter"></div>
+    <div class="shop-grid" id="shopGrid"></div>
   </main>
 
   <!-- ===================== PANEL ===================== -->
@@ -291,7 +324,9 @@
 
   <script src="js/data.js"></script>
   <script src="js/welten.js"></script>
+  <script src="js/figuren.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/shop.js"></script>
   <script src="js/extras.js"></script>
 </body>
 </html>

@@ -78,7 +78,7 @@ function bestAloud(p, id) {
 function openAloud(t) {
   const p = profile();
   aloud = { text: t, start: 0, sec: 0, err: 0, timer: null, big: !!(aloud && aloud.big) };
-  $('aloudAvatar').textContent = p.avatar;
+  setAvatar($('aloudAvatar'), p, 'kopf');
   $('aloudTitle').textContent = t.titel;
   const box = $('aloudText');
   box.innerHTML = '';
@@ -497,7 +497,7 @@ function mergeBackup(s) {
   let added = 0;
   s.profiles.forEach(p => {
     if (have.has(p.id)) return;
-    state.profiles.push(Object.assign(newProfile(p.name, p.avatar), p));
+    state.profiles.push(migrateProfile(p));
     added++;
   });
   const c = Object.assign(emptyCustom(), s.custom);

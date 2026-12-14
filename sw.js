@@ -1,10 +1,10 @@
 /* Lesetrainer – Offline-Speicher.
    Lädt alle Dateien einmal und liefert sie danach auch ohne Internet aus.
    Bei bestehender Verbindung wird im Hintergrund die neueste Version geholt. */
-const CACHE = 'lesetrainer-v3';
+const CACHE = 'lesetrainer-v4';
 const FILES = [
   './', 'index.html', 'css/style.css',
-  'js/data.js', 'js/welten.js', 'js/app.js', 'js/extras.js',
+  'js/data.js', 'js/welten.js', 'js/figuren.js', 'js/app.js', 'js/shop.js', 'js/extras.js',
   'fonts/baloo2.woff2', 'fonts/andika-400.woff2', 'fonts/andika-700.woff2',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'
 ];
