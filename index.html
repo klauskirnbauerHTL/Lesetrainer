@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Lesetrainer</title>
+  <meta name="description" content="Lesen üben für die 3. Klasse Volksschule – Silbenlesen, Blitzlesen, Wort-Bild und Stolperwörter – mit Sternen, Abzeichen und einer Lesereise durch Österreich.">
+  <meta name="theme-color" content="#ff8a3d">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦉</text></svg>">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="confetti" aria-hidden="true"></canvas>
+
+  <button id="soundBtn" class="sound-btn" type="button" aria-label="Töne ein/aus">🔊</button>
+
+  <!-- ===================== PROFILE ===================== -->
+  <main id="screen-profiles" class="screen active">
+    <header class="title">
+      <h1>Lesetrainer</h1>
+      <p>Lesen mit Lilli, der Leseeule 🦉</p>
+    </header>
+
+    <section class="card">
+      <h2>Wer liest heute?</h2>
+      <div class="profile-list" id="profileList"></div>
+      <button type="button" class="btn btn-go" id="newProfileBtn">➕ Neues Kind</button>
+    </section>
+
+    <section class="card" id="newProfileCard" hidden>
+      <h2>Neues Kind</h2>
+      <input id="nameInput" class="name-input" type="text" maxlength="16" placeholder="Vorname" autocomplete="off">
+      <p class="hint">Wähle deine Spielfigur:</p>
+      <div class="avatar-pick" id="avatarPick" role="radiogroup" aria-label="Spielfigur"></div>
+      <div class="row">
+        <button type="button" class="btn btn-soft" id="cancelProfileBtn">Abbrechen</button>
+        <button type="button" class="btn btn-go" id="saveProfileBtn">Fertig ✔</button>
+      </div>
+    </section>
+
+    <p class="privacy">🔒 Alles bleibt auf diesem Gerät. Es werden keine Daten ins Internet geschickt.</p>
+  </main>
+
+  <!-- ===================== ÜBERSICHT ===================== -->
+  <main id="screen-home" class="screen">
+    <header class="title small"><h1>Lesetrainer</h1></header>
+    <section class="card hero" id="heroCard" role="button" tabindex="0" aria-label="Lesereise öffnen">
+      <div class="avatar big" id="homeAvatar"></div>
+      <div class="level-info">
+        <div class="player-name" id="homeName"></div>
+        <div class="star-count"><span id="homeStars">0</span> ⭐ gesammelt</div>
+        <div class="bar"><div class="bar-fill" id="travelBar"></div></div>
+        <div class="level-next" id="travelNext"></div>
+      </div>
+      <div class="map" id="map" aria-label="Lesereise durch Österreich"></div>
+    </section>
+
+    <div class="owl-talk">
+      <div class="owl">🦉</div>
+      <div class="bubble" id="owlBubble"></div>
+    </div>
+
+    <h2 class="section-title">Was möchtest du lesen?</h2>
+    <div class="topics" id="topicPick"></div>
+
+    <nav class="menu">
+      <button type="button" class="menu-btn" data-panel="reise">🗺️<span>Lesereise</span></button>
+      <button type="button" class="menu-btn" data-panel="badges">🏅<span>Abzeichen</span><b id="badgesMenu">0</b></button>
+      <button type="button" class="menu-btn" id="switchProfileBtn">👥<span>Kind wechseln</span></button>
+    </nav>
+  </main>
+
+  <!-- ===================== STUFE WÄHLEN ===================== -->
+  <main id="screen-setup" class="screen">
+    <div class="setup-head">
+      <button type="button" class="back" id="backBtn" aria-label="Zurück">←</button>
+      <h1 id="setupTitle"></h1>
+    </div>
+
+    <section class="card">
+      <p class="setup-desc" id="setupDesc"></p>
+      <h2>Wie schwer?</h2>
+      <div class="levels" id="levelPick" role="radiogroup" aria-label="Schwierigkeit"></div>
+    </section>
+
+    <p class="repeat-hint" id="weakHint" hidden></p>
+
+    <button type="button" class="btn btn-go" id="startBtn">Los geht's! 🚀</button>
+  </main>
+
+  <!-- ===================== SPIEL ===================== -->
+  <main id="screen-game" class="screen">
+    <div class="hud">
+      <button type="button" class="quit" id="quitBtn" aria-label="Runde beenden">✖</button>
+      <div class="hud-player">
+        <div class="avatar small" id="gameAvatar"></div>
+        <span id="gameTopic"></span>
+      </div>
+      <div class="hud-score">
+        <div class="points"><span id="points">0</span> <small>Punkte</small></div>
+        <div class="streak" id="streak"></div>
+      </div>
+    </div>
+    <div class="progress" id="progress"></div>
+
+    <section class="card task" id="taskCard">
+      <p class="task-q" id="taskQ"></p>
+      <div class="task-show" id="taskShow"></div>
+      <div class="task-tools" id="taskTools"></div>
+      <div class="answers" id="answers"></div>
+      <p class="feedback" id="feedback" aria-live="polite"></p>
+      <button type="button" class="btn btn-go" id="nextBtn" hidden>Weiter ➜</button>
+    </section>
+  </main>
+
+  <!-- ===================== ERGEBNIS ===================== -->
+  <main id="screen-result" class="screen">
+    <section class="card result">
+      <h1 id="resultTitle"></h1>
+      <div class="big-stars" id="resultStars"></div>
+      <p class="result-line" id="resultLine"></p>
+      <div class="rewards" id="rewards"></div>
+      <p class="advice" id="advice" hidden></p>
+    </section>
+    <button type="button" class="btn btn-go" id="againBtn">Nochmal 🔁</button>
+    <button type="button" class="btn btn-soft" id="advBtn" hidden></button>
+    <button type="button" class="btn btn-soft" id="homeBtn">Zur Übersicht 🏠</button>
+  </main>
+
+  <!-- ===================== PANEL ===================== -->
+  <div class="overlay" id="overlay" hidden>
+    <div class="panel" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
+      <div class="panel-head">
+        <h2 id="panelTitle"></h2>
+        <button type="button" class="close" id="panelClose" aria-label="Schließen">✖</button>
+      </div>
+      <div class="panel-body" id="panelBody"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
