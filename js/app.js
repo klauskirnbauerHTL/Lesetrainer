@@ -54,6 +54,15 @@ const TOPICS = {
       3: ['Lange Texte', 'ca. 200 Wörter, 5 Fragen']
     }
   },
+  laut: {
+    name: 'Lautlesen', icon: '🎤', sub: 'Laut lesen mit Stoppuhr',
+    desc: 'Lies einen Text laut vor. Die Stoppuhr misst, wie schnell du liest. Versuch, beim nächsten Mal noch flüssiger zu lesen!',
+    levels: {
+      1: ['Kurze Texte', 'ca. 65 Wörter'],
+      2: ['Mittlere Texte', 'ca. 130 Wörter'],
+      3: ['Lange Texte', 'ca. 200 Wörter']
+    }
+  },
   pfad: {
     name: 'Lesepfad', icon: '🧩', sub: 'Geschichten ordnen',
     desc: 'Die Sätze einer Geschichte sind durcheinander. Tippe sie in der richtigen Reihenfolge an.',
@@ -82,6 +91,8 @@ const BADGES = [
   { id: 'text1', icon: '📖', name: 'Textleser', desc: 'Den ersten Lesetext geschafft', test: p => Object.keys(p.texte).length >= 1 },
   { id: 'text6', icon: '🧠', name: 'Textprofi', desc: '6 verschiedene Lesetexte geschafft', test: p => Object.keys(p.texte).length >= 6 },
   { id: 'pfad', icon: '🧩', name: 'Geschichtenerzähler', desc: '3 Sterne beim Lesepfad auf Stern 2 oder 3', test: p => topStars(p, 'pfad') },
+  { id: 'laut1', icon: '🎤', name: 'Vorleser', desc: 'Zum ersten Mal laut mit Stoppuhr gelesen', test: p => p.laut.length >= 1 },
+  { id: 'laut10', icon: '🎙️', name: 'Lesestar', desc: '10-mal laut mit Stoppuhr gelesen', test: p => p.laut.length >= 10 },
   { id: 'welten', icon: '🌍', name: 'Weltenbummler', desc: 'In allen 6 Welten gelesen', test: p => WELT_IDS.every(w => p.welten.includes(w)) },
   { id: 'all4', icon: '🧭', name: 'Entdecker', desc: 'Alle Übungen ausprobiert', test: p => TOPIC_IDS.every(t => [1, 2, 3].some(l => p.best[t + '-' + l])) },
   { id: 'lvl3', icon: '⭐', name: 'Mutig', desc: 'Eine Runde auf Stern 3 geschafft', test: p => TOPIC_IDS.some(t => p.best[t + '-3']) },
@@ -122,12 +133,17 @@ function newProfile(name, avatar) {
     texte: {},      // Lesetexte: id -> { stars, wpm, sec, day }
     hist: {},       // letzte Runden je Übung für die automatische Anpassung
     log: [],        // letzte Runden (für die Lehrkraft)
-    fixLevel: 0     // 0 = automatisch, 1–3 = von der Lehrkraft festgelegt
+    fixLevel: 0,    // 0 = automatisch, 1–3 = von der Lehrkraft festgelegt
+    laut: []        // Lautlesen: { d, t, id, sec, wpm, err, wcpm }
   };
 }
 
+function emptyCustom() {
+  return { silben: [], stolper: [], texte: [], pfad: [] };
+}
+
 function defaultState() {
-  return { v: 1, sound: true, current: null, pin: '', profiles: [] };
+  return { v: 1, sound: true, tts: true, current: null, pin: '', custom: emptyCustom(), profiles: [] };
 }
 
 function loadState() {
@@ -136,6 +152,7 @@ function loadState() {
     if (!raw) return defaultState();
     const s = Object.assign(defaultState(), JSON.parse(raw));
     s.profiles = (s.profiles || []).map(p => Object.assign(newProfile(p.name, p.avatar), p));
+    s.custom = Object.assign(emptyCustom(), s.custom);
     return s;
   } catch (e) {
     return defaultState();
@@ -186,6 +203,7 @@ function travelIndex(stars) {
 }
 
 function showScreen(name) {
+  if (typeof stopSpeak === 'function') stopSpeak();
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === 'screen-' + name));
   window.scrollTo(0, 0);
 }
@@ -480,15 +498,16 @@ function renderSetup() {
   $('lockHint').textContent = '🔒 Deine Lehrerin oder dein Lehrer hat Stern ' + p.fixLevel + ' für dich ausgewählt.';
 
   // Lesetexte: Text auswählen
-  $('textPickCard').hidden = setupTopic !== 'texte';
-  if (setupTopic === 'texte') renderTextPick();
+  const withText = setupTopic === 'texte' || setupTopic === 'laut';
+  $('textPickCard').hidden = !withText;
+  if (withText) renderTextPick();
 
   const pool = buildPool(setupTopic, setupLevel);
-  const inW = p.welt === 'alle' || setupTopic === 'texte' ? 0 : pool.filter(it => inWelt(it, p.welt)).length;
+  const inW = p.welt === 'alle' || withText ? 0 : pool.filter(it => inWelt(it, p.welt)).length;
   $('weltHint').hidden = !inW;
   $('weltHint').textContent = WELTEN[p.welt].icon + ' ' + inW + (setupTopic === 'pfad' ? ' Geschichten' : setupTopic === 'stolper' || (setupTopic === 'bild' && setupLevel === 3) ? ' Sätze' : ' Wörter') + ' aus der Welt ' + WELTEN[p.welt].name + ' kommen bevorzugt dran.';
 
-  const weakCount = setupTopic === 'texte' ? 0 : pool.filter(it => p.weak[it.key]).length;
+  const weakCount = withText ? 0 : pool.filter(it => p.weak[it.key]).length;
   $('weakHint').hidden = !weakCount;
   $('weakHint').textContent = '🔁 ' + weakCount + (weakCount === 1 ? ' schwieriges Wort kommt' : ' schwierige Wörter kommen') + ' wieder dran.';
 }
@@ -504,20 +523,22 @@ function textsFor(level) {
 function renderTextPick() {
   const p = profile();
   const list = textsFor(setupLevel);
+  const isDone = t => setupTopic === 'laut' ? p.laut.some(x => x.id === t.id) : p.texte[t.id];
   if (!setupText || !list.some(t => t.id === setupText)) {
-    setupText = (list.find(t => !p.texte[t.id]) || list[0]).id;
+    setupText = (list.find(t => !isDone(t)) || list[0]).id;
   }
   const box = $('textPick');
   box.innerHTML = '';
   list.forEach(t => {
-    const done = p.texte[t.id];
+    const done = setupTopic === 'laut' ? bestAloud(p, t.id) : p.texte[t.id];
     const b = el('button', 'text-item');
     b.type = 'button';
     b.setAttribute('role', 'radio');
     b.setAttribute('aria-checked', t.id === setupText);
     const mid = el('div');
     mid.append(el('div', 'ti-name', t.titel), el('div', 'ti-sub', WELTEN[t.welt].icon + ' ' + WELTEN[t.welt].name));
-    b.append(el('div', 'ti-emoji', t.e), mid, el('div', 'ti-done', done ? starsText(done.stars) : ''));
+    const doneText = !done ? '' : setupTopic === 'laut' ? '🎤 ' + done.wcpm + ' W/Min.' : starsText(done.stars);
+    b.append(el('div', 'ti-emoji', t.e), mid, el('div', 'ti-done', doneText));
     b.addEventListener('click', () => { setupText = t.id; sfx.tap(); renderTextPick(); });
     box.append(b);
   });
@@ -593,8 +614,9 @@ function startGame(topic = setupTopic, level = setupLevel) {
   const p = profile();
   p.lastLevel[topic] = level;
   saveState();
-  if (topic === 'texte') {
-    openReading(TEXTE.find(t => t.id === setupText) || textsFor(level)[0]);
+  if (topic === 'texte' || topic === 'laut') {
+    const t = TEXTE.find(x => x.id === setupText) || textsFor(level)[0];
+    if (topic === 'laut') openAloud(t); else openReading(t);
     return;
   }
   game = {
@@ -904,7 +926,7 @@ function fmtTime(sec) {
 
 function openReading(t) {
   const p = profile();
-  reading = { text: t, part: 0, focus: 0, focusOn: !!reading?.focusOn, big: !!reading?.big, start: 0, sec: 0 };
+  reading = { text: t, part: 0, focus: 0, focusOn: !!reading?.focusOn, big: !!reading?.big, start: 0, sec: 0, helped: false };
   $('readAvatar').textContent = p.avatar;
   $('readTitle').textContent = t.titel;
   $('introEmoji').textContent = t.e;
@@ -973,8 +995,8 @@ function readNext() {
   r.wpm = wpm;
   $('readBody').hidden = true;
   $('readDone').hidden = false;
-  $('readTime').textContent = 'Lesezeit: ' + fmtTime(r.sec) + ' Minuten · ' + wpm + ' Wörter pro Minute';
-  if (wpm > 220) $('readTime').textContent += ' – ganz schön schnell! Hast du alles genau gelesen? 😉';
+  $('readTime').textContent = r.helped ? 'Mit Vorlesehilfe gelesen 🔊' : 'Lesezeit: ' + fmtTime(r.sec) + ' Minuten · ' + wpm + ' Wörter pro Minute';
+  if (wpm > 220 && !r.helped) $('readTime').textContent += ' – ganz schön schnell! Hast du alles genau gelesen? 😉';
   renderReadProgress();
   sfx.good();
 }
@@ -986,7 +1008,7 @@ function readBack() {
 function startQuestions() {
   const t = reading.text;
   game = {
-    topic: 'texte', level: t.stufe, text: t, read: { sec: reading.sec, wpm: reading.wpm },
+    topic: 'texte', level: t.stufe, text: t, read: { sec: reading.sec, wpm: reading.wpm, helped: reading.helped },
     items: t.fragen.map(f => Object.assign({ key: null }, f)),
     i: 0, points: 0, streak: 0, maxStreak: 0,
     results: [], attempts: 0, done: false
@@ -1079,9 +1101,18 @@ function endGame() {
   const p = profile();
   const mistakes = game.results.filter(r => r === false).length;
   const n = game.items.length;
-  const stars = mistakes === 0 ? 3 : mistakes <= (n >= 8 ? 2 : 1) ? 2 : 1;
+  let stars = mistakes === 0 ? 3 : mistakes <= (n >= 8 ? 2 : 1) ? 2 : 1;
   const rewards = [];
-  const welt = game.topic === 'texte' ? game.text.welt : p.welt;
+  const welt = game.text ? game.text.welt : p.welt;
+  if (game.topic === 'laut') {
+    const a = game.aloud;
+    const prev = bestAloud(p, game.text.id);
+    stars = !prev || a.wcpm > prev.wcpm ? 3 : 2;
+    rewards.push(['time', '🎤 ' + fmtTime(a.sec) + ' Minuten · ' + a.wpm + ' Wörter pro Minute' + (a.err ? ' · ' + a.err + '× verlesen' : '')]);
+    if (prev && a.wcpm > prev.wcpm) rewards.push(['time', '🚀 Neuer Rekord bei diesem Text! Vorher: ' + prev.wcpm + ' Wörter pro Minute']);
+    p.laut.push({ d: today(), t: Date.now(), id: game.text.id, sec: Math.round(a.sec), wpm: a.wpm, err: a.err, wcpm: a.wcpm });
+    p.laut = p.laut.slice(-100);
+  }
 
   let bonus = 0;
   if (p.lastDay !== today()) {
@@ -1101,7 +1132,7 @@ function endGame() {
   const key = game.topic + '-' + game.level;
   const best = p.best[key] || { stars: 0, points: 0 };
   if (stars > best.stars || game.points > best.points) {
-    if (best.points && game.points > best.points) rewards.push(['', '🏆 Neuer Rekord: ' + game.points + ' Punkte']);
+    if (best.points && game.points > best.points && game.topic !== 'laut') rewards.push(['', '🏆 Neuer Rekord: ' + game.points + ' Punkte']);
     p.best[key] = { stars: Math.max(stars, best.stars), points: Math.max(game.points, best.points) };
   }
 
@@ -1109,13 +1140,17 @@ function endGame() {
     const t = game.text;
     const old = p.texte[t.id];
     const r = game.read;
-    rewards.push(['time', '⏱️ Lesezeit ' + fmtTime(r.sec) + ' · ' + r.wpm + ' Wörter pro Minute']);
-    if (old && old.wpm && r.wpm > old.wpm && r.wpm <= 220) rewards.push(['time', '🚀 Schneller als beim letzten Mal (' + old.wpm + ' Wörter pro Minute)!']);
-    p.texte[t.id] = { stars: Math.max(stars, old ? old.stars : 0), wpm: r.wpm, sec: Math.round(r.sec), day: today(), times: (old ? old.times : 0) + 1 };
+    if (r.helped) rewards.push(['time', '🔊 Mit Vorlesehilfe gelesen']);
+    else {
+      rewards.push(['time', '⏱️ Lesezeit ' + fmtTime(r.sec) + ' · ' + r.wpm + ' Wörter pro Minute']);
+      if (old && old.wpm && r.wpm > old.wpm && r.wpm <= 220) rewards.push(['time', '🚀 Schneller als beim letzten Mal (' + old.wpm + ' Wörter pro Minute)!']);
+    }
+    p.texte[t.id] = { stars: Math.max(stars, old ? old.stars : 0), wpm: r.helped ? (old ? old.wpm : null) : r.wpm, sec: Math.round(r.sec), day: today(), times: (old ? old.times : 0) + 1 };
   }
   if (welt !== 'alle' && !p.welten.includes(welt)) p.welten.push(welt);
   const right = game.results.filter(Boolean).length;
-  p.log.unshift({ d: today(), t: game.topic, l: game.level, s: stars, r: right, n, w: welt, x: game.text ? game.text.id : undefined, wpm: game.read ? game.read.wpm : undefined });
+  const wpmLog = game.read && !game.read.helped ? game.read.wpm : game.aloud ? game.aloud.wcpm : undefined;
+  p.log.unshift({ d: today(), ts: Date.now(), t: game.topic, l: game.level, s: stars, r: right, n, w: welt, x: game.text ? game.text.id : undefined, wpm: wpmLog });
   p.log = p.log.slice(0, 40);
 
   const after = travelIndex(p.stars);
@@ -1133,7 +1168,7 @@ function endGame() {
   // Stufenempfehlung und automatische Anpassung
   let adv = null;
   let auto = false;
-  if (!p.fixLevel) {
+  if (!p.fixLevel && game.topic !== 'laut') {
     if (stars === 3 && game.level < 3) adv = game.level + 1;
     if (stars === 1 && game.level > 1) adv = game.level - 1;
     if (adv) p.rec[game.topic] = adv;
@@ -1154,7 +1189,9 @@ function endGame() {
   const st = $('resultStars');
   st.innerHTML = '';
   for (let k = 1; k <= 3; k++) st.append(el('span', k <= stars ? '' : 'off', '⭐'));
-  $('resultLine').textContent = right + ' von ' + game.items.length + ' gleich richtig · ' + game.points + ' Punkte';
+  $('resultLine').textContent = game.topic === 'laut'
+    ? '„' + game.text.titel + '“ laut gelesen'
+    : right + ' von ' + game.items.length + ' gleich richtig · ' + game.points + ' Punkte';
   const rw = $('rewards');
   rw.innerHTML = '';
   rewards.forEach(([cls, text]) => rw.append(el('div', 'reward ' + cls, text)));
@@ -1174,11 +1211,11 @@ function endGame() {
     }
     advBtn.textContent = 'Stern ' + adv + ' ' + (game.topic === 'texte' ? 'lesen ' : 'spielen ') + '⭐'.repeat(adv);
     advBtn.onclick = () => {
-      if (lastRound.topic === 'texte') { profile().lastLevel.texte = adv; openSetup('texte'); }
+      if (lastRound.topic === 'texte' || lastRound.topic === 'laut') { profile().lastLevel[lastRound.topic] = adv; openSetup(lastRound.topic); }
       else startGame(lastRound.topic, adv);
     };
   }
-  $('againBtn').textContent = game.topic === 'texte' ? 'Nächster Text 📖' : 'Nochmal 🔁';
+  $('againBtn').textContent = game.topic === 'texte' ? 'Nächster Text 📖' : game.topic === 'laut' ? 'Noch ein Text 🎤' : 'Nochmal 🔁';
 
   showScreen('result');
   if (stars === 3 || after > before) { sfx.win(); confetti(); }
@@ -1202,6 +1239,9 @@ function openPanel(kind) {
       grid.append(d);
     });
     body.append(grid);
+  } else if (kind === 'progress') {
+    $('panelTitle').textContent = '📈 Mein Fortschritt';
+    renderProgressInto(body, p);
   } else if (kind === 'text') {
     const t = game.text;
     $('panelTitle').textContent = t.e + ' ' + t.titel;
@@ -1404,12 +1444,16 @@ function renderKidDetail() {
       if (!tx) return;
       const tr = el('tr');
       tr.append(el('td', '', tx.e + ' ' + tx.titel + ' ★' + tx.stufe), el('td', 'stars', starsText(r.stars)),
-        el('td', '', r.wpm > 220 ? r.wpm + ' ⚡' : r.wpm), el('td', '', r.times || 1), el('td', '', fmtDay(r.day)));
+        el('td', '', r.wpm == null ? '🔊' : r.wpm > 220 ? r.wpm + ' ⚡' : r.wpm), el('td', '', r.times || 1), el('td', '', fmtDay(r.day)));
       tt.append(tr);
     });
     card.append(tt);
     if (read.some(([, r]) => r.wpm > 220)) card.append(el('p', 'hint', '⚡ Über 220 Wörter pro Minute: Der Text wurde vermutlich nur überflogen.'));
   } else card.append(el('p', 'hint', 'Noch kein Lesetext gelesen.'));
+
+  // Lesetempo
+  card.append(el('h3', '', 'Lesetempo'));
+  renderProgressInto(card, p, true);
 
   // Schwierige Wörter
   const weak = Object.keys(p.weak);
@@ -1508,7 +1552,7 @@ function init() {
   $('quitBtn').addEventListener('click', quitGame);
   $('nextBtn').addEventListener('click', advance);
   $('againBtn').addEventListener('click', () => {
-    if (lastRound.topic === 'texte') openSetup('texte');
+    if (lastRound.topic === 'texte' || lastRound.topic === 'laut') openSetup(lastRound.topic);
     else startGame(lastRound.topic, lastRound.level);
   });
   $('readQuitBtn').addEventListener('click', goHome);
@@ -1525,4 +1569,4 @@ function init() {
   goHome();
 }
 
-init();
+// init() wird am Ende von js/extras.js aufgerufen.
