@@ -7,6 +7,8 @@
   <meta name="description" content="Lesen üben für die 3. Klasse Volksschule – Silbenlesen, Blitzlesen, Wort-Bild und Stolperwörter – mit Sternen, Abzeichen und einer Lesereise durch Österreich.">
   <meta name="theme-color" content="#ff8a3d">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦉</text></svg>">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -65,6 +67,7 @@
       <div class="task-tools">
         <button type="button" class="tool-btn" id="focusBtn" aria-pressed="false">🔦 Lesefokus</button>
         <button type="button" class="tool-btn" id="bigBtn" aria-pressed="false">🔍 Größer</button>
+        <button type="button" class="tool-btn tts-only" id="readSpeakBtn">🔊 Vorlesen</button>
       </div>
       <div class="read-text" id="readText"></div>
       <p class="focus-hint" id="focusHint" hidden>Tippe auf den Text, dann geht es zum nächsten Satz.</p>
@@ -80,6 +83,47 @@
       <p class="read-time" id="readTime"></p>
       <p class="read-info">Jetzt kommen Fragen zum Text. Du darfst im Text nachschauen.</p>
       <button type="button" class="btn btn-go" id="toQuestionsBtn">Zu den Fragen ➜</button>
+    </section>
+  </main>
+
+  <!-- ===================== LAUTLESEN ===================== -->
+  <main id="screen-aloud" class="screen">
+    <div class="hud">
+      <button type="button" class="quit" id="aloudQuitBtn" aria-label="Lautlesen beenden">✖</button>
+      <div class="hud-player">
+        <div class="avatar small" id="aloudAvatar"></div>
+        <span id="aloudTitle"></span>
+      </div>
+    </div>
+
+    <section class="card aloud-card">
+      <div class="stopwatch" id="stopwatch">0:00</div>
+      <p class="read-info" id="aloudInfo">Drücke Start, wenn du zu lesen beginnst, und Stopp, wenn du fertig bist.</p>
+      <button type="button" class="btn btn-go" id="aloudStartBtn">▶ Start</button>
+      <button type="button" class="btn btn-stop" id="aloudStopBtn" hidden>■ Stopp</button>
+      <div id="aloudDone" hidden>
+        <p class="read-time" id="aloudTime"></p>
+        <div class="err-row">
+          <span>Wie oft hast du dich verlesen?<br><small>Ein Erwachsener kann beim Zuhören mitzählen.</small></span>
+          <div class="stepper">
+            <button type="button" id="errMinus" aria-label="weniger">−</button>
+            <b id="errCount">0</b>
+            <button type="button" id="errPlus" aria-label="mehr">+</button>
+          </div>
+        </div>
+        <p class="read-info" id="aloudWcpm"></p>
+        <div class="row">
+          <button type="button" class="btn btn-soft" id="aloudRetryBtn">🔁 Nochmal</button>
+          <button type="button" class="btn btn-go" id="aloudSaveBtn">Fertig ✔</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="task-tools">
+        <button type="button" class="tool-btn" id="aloudBigBtn" aria-pressed="false">🔍 Größer</button>
+      </div>
+      <div class="read-text aloud-text" id="aloudText"></div>
     </section>
   </main>
 
@@ -104,8 +148,29 @@
         <p class="hint">Tippe auf ein Kind für Details.</p>
       </section>
       <div id="kidDetail"></div>
+      <section class="card" id="editorCard">
+        <h2>✏️ Eigene Inhalte</h2>
+        <p class="hint">Eigene Wörter, Sätze, Texte und Geschichten kommen zu den Übungen dazu. Sie bleiben auf diesem Gerät und sind in der Sicherung enthalten.</p>
+        <div class="segmented four" id="editorTabs" role="tablist"></div>
+        <div id="editorBody"></div>
+      </section>
+
+      <section class="card">
+        <h2>💾 Sicherung</h2>
+        <p class="hint">Speichert alle Kinder, Fortschritte und eigenen Inhalte in einer Datei, zum Beispiel für ein neues Gerät. Nichts wird ins Internet geschickt.</p>
+        <button type="button" class="btn btn-soft" id="exportBtn">💾 Sicherung speichern</button>
+        <button type="button" class="btn btn-soft" id="importBtn">📂 Sicherung laden</button>
+        <input type="file" id="importFile" accept=".json,application/json" hidden>
+        <div id="importBox"></div>
+      </section>
+
       <section class="card">
         <h2>Einstellungen</h2>
+        <label class="switch-row" id="ttsRow">
+          <span><strong>🔊 Vorlesehilfe</strong><br><small id="ttsInfo"></small></span>
+          <input type="checkbox" id="ttsToggle">
+          <span class="switch" aria-hidden="true"></span>
+        </label>
         <button type="button" class="btn btn-soft" id="addKidBtn">➕ Kind anlegen</button>
         <button type="button" class="btn btn-soft" id="changePinBtn">🔑 PIN ändern</button>
         <p class="hint">Der PIN hält neugierige Kinder fern. Alle Daten bleiben nur auf diesem Gerät.</p>
@@ -141,6 +206,7 @@
     <nav class="menu">
       <button type="button" class="menu-btn" data-panel="reise">🗺️<span>Lesereise</span></button>
       <button type="button" class="menu-btn" data-panel="badges">🏅<span>Abzeichen</span><b id="badgesMenu">0</b></button>
+      <button type="button" class="menu-btn" data-panel="progress">📈<span>Fortschritt</span></button>
       <button type="button" class="menu-btn" id="switchProfileBtn">👥<span>Kind wechseln</span></button>
     </nav>
   </main>
@@ -186,6 +252,7 @@
     <div class="progress" id="progress"></div>
 
     <section class="card task" id="taskCard">
+      <button type="button" class="speak-btn tts-only" id="taskSpeak" aria-label="Vorlesen">🔊</button>
       <p class="task-q" id="taskQ"></p>
       <div class="task-show" id="taskShow"></div>
       <div class="task-tools" id="taskTools"></div>
@@ -225,5 +292,6 @@
   <script src="js/data.js"></script>
   <script src="js/welten.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/extras.js"></script>
 </body>
 </html>

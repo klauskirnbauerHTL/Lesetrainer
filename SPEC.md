@@ -2,7 +2,7 @@
 
 Lesetraining als WebApp für österreichische Volksschulkinder der **3. Klasse**, besonders für Kinder mit **Aufholbedarf**, aber mit Schwierigkeitsstufen auch für schon sichere Leserinnen und Leser.
 
-Stand: Dezember 2026 · Status: Stufe 1 fertig, Stufe 2 umgesetzt (Pull Request)
+Stand: Dezember 2026 · Status: Stufe 1 fertig, Stufe 2 und 3 umgesetzt (Pull Requests)
 
 ---
 
@@ -78,8 +78,8 @@ Sachtexte zu den Sachunterricht-Welten, je Welt einer pro Stern (18 Texte):
 ### 4.6 Lesepfad – Geschichte ordnen 🧩 (Stufe 2)
 3 (Stern 1), 4 (Stern 2) oder 5 (Stern 3) Sätze einer kurzen Geschichte liegen durcheinander und werden in die richtige Reihenfolge getippt. 4 Geschichten pro Runde.
 
-### 4.7 Lautlesen mit Stoppuhr ⏱️ (Stufe 3)
-Das Kind liest einen Text laut vor, startet und stoppt selbst die Uhr. Die App zeigt Wörter pro Minute und den Verlauf.
+### 4.7 Lautlesen mit Stoppuhr 🎤 (Stufe 3)
+Das Kind wählt einen der Lesetexte, liest ihn laut vor und startet und stoppt selbst die Stoppuhr. Danach kann ein Erwachsener eintragen, wie oft sich das Kind verlesen hat. Die App zeigt Wörter pro Minute und **richtig gelesene Wörter pro Minute**. Ein neuer Rekord beim selben Text bringt 3 Sterne, sonst 2. Es gibt keine Normwerte und keinen Vergleich mit anderen Kindern, nur mit sich selbst.
 
 ## 5. Spielwelt und Motivation (Stufe 1)
 
@@ -131,7 +131,13 @@ Alle Inhalte stehen in einer eigenen Datei (`js/data.js`), damit sie leicht erg�
 - **Automatische Stufenanpassung:** nach zwei Runden hintereinander mit 3 Sternen eine Stufe hinauf, nach zwei Runden mit 1 Stern eine hinunter
 - **Lehrkraft-Ansicht** (4-stelliger PIN, nur lokal): Klassenübersicht; je Kind beste Sterne je Übung und Stufe, gelesene Texte mit Wörtern pro Minute, schwierige Wörter, letzte 10 Runden; Stufe automatisch oder fest (Stern 1, 2 oder 3); Kinder anlegen und löschen; PIN ändern. Der PIN schützt nur vor neugierigen Kindern, nicht vor jemandem mit Zugriff auf die Browserdaten.
 
-### Stufe 3 – Extras
+### Stufe 3 – Extras ✅ umgesetzt
+- **Vorlesefunktion** 🔊 als Hilfe auf Knopfdruck: liest Aufgaben, Fragen und bei den Lesetexten Satz für Satz vor (der vorgelesene Satz ist markiert). Es werden **nur Stimmen verwendet, die auf dem Gerät laufen** (`localService`); Online-Stimmen, die den Text an einen Server schicken würden, sind ausgeschlossen. Gibt es keine lokale deutsche Stimme, ist die Funktion unsichtbar. Wer beim Lesetext die Vorlesehilfe nutzt, bekommt keine Lesezeit eingetragen. Die Lehrkraft kann das Vorlesen ausschalten. Bei den Wortübungen gibt es nur das Vorlesen der Anleitung, damit die Lösung nicht verraten wird.
+- **Fortschrittskurve** 📈 für Kind (Menü „Fortschritt“) und Lehrkraft: Wörter pro Minute beim Lautlesen und bei den Lesetexten über die Zeit, mit Tabelle.
+- **Editor** ✏️ in der Lehrkraft-Ansicht für eigene Silbenwörter (mit Emoji), Stolpersätze (# vor dem Stolperwort), Lesetexte mit Fragen und Geschichten für den Lesepfad. Eingaben werden geprüft.
+- **Sicherung** 💾 als JSON-Datei speichern und laden: „Dazuladen“ ergänzt fehlende Kinder und eigene Inhalte, „Alles ersetzen“ überschreibt alles.
+- **Offline-App:** Manifest und Service Worker. Über GitHub Pages geöffnet, lässt sich der Lesetrainer installieren und funktioniert danach ohne Internet.
+- Ursprünglicher Plan:
 - **Vorlesefunktion** über die Sprachausgabe des Browsers (Web Speech API, deutsche Stimme) als Hilfe auf Knopfdruck
 - **Lautlesen mit Stoppuhr**, Wörter pro Minute und **Fortschrittskurven**
 - **Editor** für eigene Wörter, Sätze und Texte (bleibt im `localStorage`, als Datei exportierbar)
@@ -142,7 +148,7 @@ Alle Inhalte stehen in einer eigenen Datei (`js/data.js`), damit sie leicht erg�
 
 | Thema | Lösung |
 |---|---|
-| Aufbau | `index.html`, `css/style.css`, `js/data.js` (Wörter und Sätze), `js/welten.js` (Welten, Lesetexte, Geschichten), `js/app.js` (Logik), `fonts/` |
+| Aufbau | `index.html`, `css/style.css`, `js/data.js` (Wörter und Sätze), `js/welten.js` (Welten, Lesetexte, Geschichten), `js/app.js` (Logik), `js/extras.js` (Stufe 3), `sw.js`, `manifest.webmanifest`, `icons/`, `fonts/` |
 | Speicher | `localStorage`, Schlüssel `lesetrainer.v1`, ein JSON-Objekt mit allen Profilen; Versionsfeld für spätere Migration |
 | Geräte | Tablet und PC, Bedienung per Touch und Maus; ab 360 px Breite |
 | Browser | aktuelle Versionen von Chrome, Edge, Safari, Firefox |
