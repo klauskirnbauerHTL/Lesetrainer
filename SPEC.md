@@ -2,7 +2,7 @@
 
 Lesetraining als WebApp für österreichische Volksschulkinder der **3. Klasse**, besonders für Kinder mit **Aufholbedarf**, aber mit Schwierigkeitsstufen auch für schon sichere Leserinnen und Leser.
 
-Stand: Dezember 2026 · Status: Stufe 1 in Umsetzung
+Stand: Dezember 2026 · Status: Stufe 1 fertig, Stufe 2 umgesetzt (Pull Request)
 
 ---
 
@@ -65,11 +65,18 @@ In einem Satz steckt ein Wort, das nicht hineinpasst („Zur Jause esse ich eine
 - Stern 2: Sätze mit 6 bis 9 Wörtern
 - Stern 3: längere Sätze, Stolperwort passt grammatisch, aber nicht vom Sinn her
 
-### 4.5 Sinnentnehmendes Lesen 📖 (Stufe 2)
-Kurzer Text (3 bis 8 Sätze) zu einem Sachunterrichtsthema, danach 3 Fragen: Ja/Nein, Auswahl oder „Was steht im Text?“.
+### 4.5 Lesetexte – sinnentnehmendes Lesen 📖 (Stufe 2)
+Sachtexte zu den Sachunterricht-Welten, je Welt einer pro Stern (18 Texte):
+- Stern 1: ca. 65 Wörter, 3 Fragen · Stern 2: ca. 130 Wörter, 4 Fragen · Stern 3: ca. 200 Wörter, 5 Fragen
+- Das Kind wählt einen Text (Texte der gewählten Welt stehen oben, noch nicht gelesene sind vorausgewählt).
+- Gelesen wird **Abschnitt für Abschnitt** mit Weiter- und Zurück-Knopf.
+- Lesehilfen: **Lesefokus** (immer nur ein Satz hervorgehoben, Tippen führt zum nächsten Satz) und **größere Schrift**.
+- Die **Lesezeit** wird gemessen und als Wörter pro Minute angezeigt. Über 220 Wörter pro Minute fragt Lilli freundlich nach, ob wirklich alles gelesen wurde.
+- Danach Fragen: Auswahlfragen und „Stimmt / Stimmt nicht“. Das Kind darf jederzeit **im Text nachschauen**.
+- Silbenfarben gibt es bei den langen Texten bewusst nicht: Eine automatische Silbentrennung wäre bei zusammengesetzten Wörtern oft falsch. Dafür gibt es den Lesefokus.
 
 ### 4.6 Lesepfad – Geschichte ordnen 🧩 (Stufe 2)
-3 bis 5 Sätze einer kurzen Geschichte liegen durcheinander und werden in die richtige Reihenfolge gebracht.
+3 (Stern 1), 4 (Stern 2) oder 5 (Stern 3) Sätze einer kurzen Geschichte liegen durcheinander und werden in die richtige Reihenfolge getippt. 4 Geschichten pro Runde.
 
 ### 4.7 Lautlesen mit Stoppuhr ⏱️ (Stufe 3)
 Das Kind liest einen Text laut vor, startet und stoppt selbst die Uhr. Die App zeigt Wörter pro Minute und den Verlauf.
@@ -116,12 +123,13 @@ Alle Inhalte stehen in einer eigenen Datei (`js/data.js`), damit sie leicht erg�
 - Mehrere Kinderprofile, Fortschritt im `localStorage`
 - Schriften lokal, funktioniert ohne Internet
 
-### Stufe 2 – Ausbau
-- **Sachunterricht-Welten:** Wald, Bauernhof, Wien, Jahreszeiten, Mein Körper; jede Welt mit eigenem Wortschatz, eigenen Sätzen und Lesetexten. Das Kind wählt eine Welt, alle Übungen nutzen dann deren Wörter.
+### Stufe 2 – Ausbau ✅ umgesetzt
+- **Sachunterricht-Welten:** Wald, Bauernhof, Österreich, Jahreszeiten, Mein Körper, Jause & Essen. Jede Welt färbt die App ein. Wörter, Sätze und Geschichten, die zur Welt passen, kommen bevorzugt dran; Lesetexte gibt es je Welt und Stern.
+- Ursprünglicher Plan – **Sachunterricht-Welten:** Wald, Bauernhof, Wien, Jahreszeiten, Mein Körper; jede Welt mit eigenem Wortschatz, eigenen Sätzen und Lesetexten. Das Kind wählt eine Welt, alle Übungen nutzen dann deren Wörter.
 - **Sinnentnehmendes Lesen** mit kurzen Texten und Fragen
 - **Lesepfad:** Geschichten ordnen
-- **Automatische Stufenanpassung** (z. B. nach zwei Runden mit 3 Sternen eine Stufe hinauf, nach zwei schwachen Runden eine hinunter)
-- **Lehrkraft-Ansicht** (mit einfachem PIN geschützt, nur lokal): Übersicht aller Profile, Sterne je Übung und Stufe, schwierige Wörter je Kind, Profile anlegen und löschen
+- **Automatische Stufenanpassung:** nach zwei Runden hintereinander mit 3 Sternen eine Stufe hinauf, nach zwei Runden mit 1 Stern eine hinunter
+- **Lehrkraft-Ansicht** (4-stelliger PIN, nur lokal): Klassenübersicht; je Kind beste Sterne je Übung und Stufe, gelesene Texte mit Wörtern pro Minute, schwierige Wörter, letzte 10 Runden; Stufe automatisch oder fest (Stern 1, 2 oder 3); Kinder anlegen und löschen; PIN ändern. Der PIN schützt nur vor neugierigen Kindern, nicht vor jemandem mit Zugriff auf die Browserdaten.
 
 ### Stufe 3 – Extras
 - **Vorlesefunktion** über die Sprachausgabe des Browsers (Web Speech API, deutsche Stimme) als Hilfe auf Knopfdruck
@@ -134,7 +142,7 @@ Alle Inhalte stehen in einer eigenen Datei (`js/data.js`), damit sie leicht erg�
 
 | Thema | Lösung |
 |---|---|
-| Aufbau | `index.html`, `css/style.css`, `js/data.js` (Inhalte), `js/app.js` (Logik), `fonts/` |
+| Aufbau | `index.html`, `css/style.css`, `js/data.js` (Wörter und Sätze), `js/welten.js` (Welten, Lesetexte, Geschichten), `js/app.js` (Logik), `fonts/` |
 | Speicher | `localStorage`, Schlüssel `lesetrainer.v1`, ein JSON-Objekt mit allen Profilen; Versionsfeld für spätere Migration |
 | Geräte | Tablet und PC, Bedienung per Touch und Maus; ab 360 px Breite |
 | Browser | aktuelle Versionen von Chrome, Edge, Safari, Firefox |
@@ -145,4 +153,5 @@ Alle Inhalte stehen in einer eigenen Datei (`js/data.js`), damit sie leicht erg�
 
 - Soll eine eigene Domain (z. B. `lesen.kirn.at`) wie beim MatheTrainer eingerichtet werden?
 - Silbenfarben Blau/Rot oder lieber Silbenbögen unter den Wörtern?
-- Soll die Lehrkraft-Ansicht mit PIN geschützt werden, und soll sie Stufen für einzelne Kinder festlegen können?
+- Soll die Lehrkraft die Stufe je Übung festlegen können (derzeit gilt die Festlegung für alle Übungen)?
+- Sollen Silbenfarben für die Stern-1-Texte von Hand ergänzt werden?

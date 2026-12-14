@@ -39,6 +39,78 @@
     </section>
 
     <p class="privacy">🔒 Alles bleibt auf diesem Gerät. Es werden keine Daten ins Internet geschickt.</p>
+    <button type="button" class="teacher-link" id="teacherBtn">👩‍🏫 Für Lehrkräfte</button>
+  </main>
+
+  <!-- ===================== LESEN (Lesetexte) ===================== -->
+  <main id="screen-read" class="screen">
+    <div class="hud">
+      <button type="button" class="quit" id="readQuitBtn" aria-label="Lesen beenden">✖</button>
+      <div class="hud-player">
+        <div class="avatar small" id="readAvatar"></div>
+        <span id="readTitle"></span>
+      </div>
+    </div>
+    <div class="progress" id="readProgress"></div>
+
+    <section class="card read-card" id="readIntro">
+      <div class="read-emoji" id="introEmoji"></div>
+      <h1 class="read-h" id="introTitle"></h1>
+      <p class="read-info" id="introInfo"></p>
+      <p class="read-tip">🦉 Lies in Ruhe. Die Uhr misst mit, wie lange du brauchst. Danach kommen Fragen zum Text.</p>
+      <button type="button" class="btn btn-go" id="readStartBtn">Los, ich lese! ⏱️</button>
+    </section>
+
+    <section class="card read-card" id="readBody" hidden>
+      <div class="task-tools">
+        <button type="button" class="tool-btn" id="focusBtn" aria-pressed="false">🔦 Lesefokus</button>
+        <button type="button" class="tool-btn" id="bigBtn" aria-pressed="false">🔍 Größer</button>
+      </div>
+      <div class="read-text" id="readText"></div>
+      <p class="focus-hint" id="focusHint" hidden>Tippe auf den Text, dann geht es zum nächsten Satz.</p>
+      <div class="row">
+        <button type="button" class="btn btn-soft" id="readBackBtn">⬅ Zurück</button>
+        <button type="button" class="btn btn-go" id="readNextBtn">Weiter ➜</button>
+      </div>
+    </section>
+
+    <section class="card read-card" id="readDone" hidden>
+      <div class="read-emoji">⏱️</div>
+      <h1 class="read-h">Fertig gelesen!</h1>
+      <p class="read-time" id="readTime"></p>
+      <p class="read-info">Jetzt kommen Fragen zum Text. Du darfst im Text nachschauen.</p>
+      <button type="button" class="btn btn-go" id="toQuestionsBtn">Zu den Fragen ➜</button>
+    </section>
+  </main>
+
+  <!-- ===================== LEHRKRAFT ===================== -->
+  <main id="screen-teacher" class="screen">
+    <div class="setup-head">
+      <button type="button" class="back" id="teacherBackBtn" aria-label="Zurück">←</button>
+      <h1>👩‍🏫 Lehrkraft</h1>
+    </div>
+
+    <section class="card pin-card" id="pinCard">
+      <h2 id="pinTitle"></h2>
+      <p class="read-info" id="pinInfo"></p>
+      <div class="pin-dots" id="pinDots"></div>
+      <div class="pin-pad" id="pinPad"></div>
+    </section>
+
+    <div id="teacherBody" hidden>
+      <section class="card">
+        <h2>Klassenübersicht</h2>
+        <div class="class-table-wrap"><table class="class-table" id="classTable"></table></div>
+        <p class="hint">Tippe auf ein Kind für Details.</p>
+      </section>
+      <div id="kidDetail"></div>
+      <section class="card">
+        <h2>Einstellungen</h2>
+        <button type="button" class="btn btn-soft" id="addKidBtn">➕ Kind anlegen</button>
+        <button type="button" class="btn btn-soft" id="changePinBtn">🔑 PIN ändern</button>
+        <p class="hint">Der PIN hält neugierige Kinder fern. Alle Daten bleiben nur auf diesem Gerät.</p>
+      </section>
+    </div>
   </main>
 
   <!-- ===================== ÜBERSICHT ===================== -->
@@ -59,6 +131,9 @@
       <div class="owl">🦉</div>
       <div class="bubble" id="owlBubble"></div>
     </div>
+
+    <h2 class="section-title">In welche Welt reist du?</h2>
+    <div class="welten" id="weltPick" role="radiogroup" aria-label="Welt"></div>
 
     <h2 class="section-title">Was möchtest du lesen?</h2>
     <div class="topics" id="topicPick"></div>
@@ -83,6 +158,13 @@
       <div class="levels" id="levelPick" role="radiogroup" aria-label="Schwierigkeit"></div>
     </section>
 
+    <section class="card" id="textPickCard" hidden>
+      <h2>Welcher Text?</h2>
+      <div class="text-list" id="textPick"></div>
+    </section>
+
+    <p class="repeat-hint" id="lockHint" hidden></p>
+    <p class="repeat-hint" id="weltHint" hidden></p>
     <p class="repeat-hint" id="weakHint" hidden></p>
 
     <button type="button" class="btn btn-go" id="startBtn">Los geht's! 🚀</button>
@@ -141,6 +223,7 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="js/data.js"></script>
+  <script src="js/welten.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
