@@ -44,10 +44,29 @@ const TOPICS = {
       2: ['Längere Sätze', 'Genau lesen'],
       3: ['Knifflige Sätze', 'Das Wort klingt richtig, passt aber nicht']
     }
+  },
+  texte: {
+    name: 'Lesetexte', icon: '📖', sub: 'Lesen und Fragen beantworten',
+    desc: 'Lies einen Sachtext Abschnitt für Abschnitt. Danach beantwortest du Fragen dazu.',
+    levels: {
+      1: ['Kurze Texte', 'ca. 65 Wörter, 3 Fragen'],
+      2: ['Mittlere Texte', 'ca. 130 Wörter, 4 Fragen'],
+      3: ['Lange Texte', 'ca. 200 Wörter, 5 Fragen']
+    }
+  },
+  pfad: {
+    name: 'Lesepfad', icon: '🧩', sub: 'Geschichten ordnen',
+    desc: 'Die Sätze einer Geschichte sind durcheinander. Tippe sie in der richtigen Reihenfolge an.',
+    levels: {
+      1: ['Kurze Geschichten', '3 Sätze'],
+      2: ['Längere Geschichten', '4 Sätze'],
+      3: ['Lange Geschichten', '5 Sätze']
+    }
   }
 };
 const TOPIC_IDS = Object.keys(TOPICS);
 const FLASH_MS = { 1: 1600, 2: 1100, 3: 700 };
+const PFAD_LEN = 4;
 
 const BADGES = [
   { id: 'first', icon: '🎉', name: "Los geht's", desc: 'Erste Runde geschafft', test: p => p.rounds >= 1 },
@@ -60,7 +79,11 @@ const BADGES = [
   { id: 'blitz', icon: '⚡', name: 'Blitzleser', desc: '3 Sterne beim Blitzlesen auf Stern 2 oder 3', test: p => topStars(p, 'blitz') },
   { id: 'bild', icon: '🔍', name: 'Bilderdetektiv', desc: '3 Sterne bei Wort & Bild auf Stern 2 oder 3', test: p => topStars(p, 'bild') },
   { id: 'stolper', icon: '🦊', name: 'Stolperfuchs', desc: '3 Sterne bei Stolperwörtern auf Stern 2 oder 3', test: p => topStars(p, 'stolper') },
-  { id: 'all4', icon: '🧭', name: 'Entdecker', desc: 'Alle vier Übungen ausprobiert', test: p => TOPIC_IDS.every(t => [1, 2, 3].some(l => p.best[t + '-' + l])) },
+  { id: 'text1', icon: '📖', name: 'Textleser', desc: 'Den ersten Lesetext geschafft', test: p => Object.keys(p.texte).length >= 1 },
+  { id: 'text6', icon: '🧠', name: 'Textprofi', desc: '6 verschiedene Lesetexte geschafft', test: p => Object.keys(p.texte).length >= 6 },
+  { id: 'pfad', icon: '🧩', name: 'Geschichtenerzähler', desc: '3 Sterne beim Lesepfad auf Stern 2 oder 3', test: p => topStars(p, 'pfad') },
+  { id: 'welten', icon: '🌍', name: 'Weltenbummler', desc: 'In allen 6 Welten gelesen', test: p => WELT_IDS.every(w => p.welten.includes(w)) },
+  { id: 'all4', icon: '🧭', name: 'Entdecker', desc: 'Alle Übungen ausprobiert', test: p => TOPIC_IDS.every(t => [1, 2, 3].some(l => p.best[t + '-' + l])) },
   { id: 'lvl3', icon: '⭐', name: 'Mutig', desc: 'Eine Runde auf Stern 3 geschafft', test: p => TOPIC_IDS.some(t => p.best[t + '-3']) },
   { id: 'streak8', icon: '🔥', name: 'Lesefeuer', desc: '8 richtig hintereinander', test: p => p.maxStreak >= 8 },
   { id: 'days3', icon: '📅', name: 'Dranbleiber', desc: 'An 3 Tagen gelesen', test: p => p.days >= 3 },
@@ -93,12 +116,18 @@ function newProfile(name, avatar) {
     lastLevel: {},  // zuletzt gewählte Stufe je Übung
     rec: {},        // empfohlene Stufe je Übung
     weak: {},       // schwierige Wörter: key -> noch nötige richtige Antworten
-    badges: []
+    badges: [],
+    welt: 'alle',   // gewählte Sachunterricht-Welt
+    welten: [],     // Welten, in denen schon gelesen wurde
+    texte: {},      // Lesetexte: id -> { stars, wpm, sec, day }
+    hist: {},       // letzte Runden je Übung für die automatische Anpassung
+    log: [],        // letzte Runden (für die Lehrkraft)
+    fixLevel: 0     // 0 = automatisch, 1–3 = von der Lehrkraft festgelegt
   };
 }
 
 function defaultState() {
-  return { v: 1, sound: true, current: null, profiles: [] };
+  return { v: 1, sound: true, current: null, pin: '', profiles: [] };
 }
 
 function loadState() {
@@ -318,9 +347,17 @@ function saveNewProfile() {
   }
   const p = newProfile(name, pickedAvatar);
   state.profiles.push(p);
+  sfx.good();
+  if (addFromTeacher) {
+    addFromTeacher = false;
+    teacherKid = p.id;
+    saveState();
+    showTeacherBody();
+    showScreen('teacher');
+    return;
+  }
   state.current = p.id;
   saveState();
-  sfx.good();
   goHome();
 }
 
@@ -328,7 +365,7 @@ function saveNewProfile() {
    Übersicht
    ========================================================= */
 function goHome() {
-  if (!profile()) { renderProfiles(); showScreen('profiles'); return; }
+  if (!profile()) { delete document.documentElement.dataset.welt; renderProfiles(); showScreen('profiles'); return; }
   renderHome();
   showScreen('home');
 }
@@ -366,6 +403,19 @@ function renderHome() {
   else msg = pick(OWL_TIPS);
   $('owlBubble').textContent = msg;
 
+  document.documentElement.dataset.welt = p.welt;
+  const wbox = $('weltPick');
+  wbox.innerHTML = '';
+  Object.entries(WELTEN).forEach(([id, W]) => {
+    const b = el('button', 'welt-chip');
+    b.type = 'button';
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', p.welt === id);
+    b.append(el('span', 'w-icon', W.icon), el('span', 'w-name', W.name));
+    b.addEventListener('click', () => { p.welt = id; saveState(); sfx.tap(); renderHome(); });
+    wbox.append(b);
+  });
+
   const topics = $('topicPick');
   topics.innerHTML = '';
   TOPIC_IDS.forEach(t => {
@@ -394,10 +444,13 @@ function renderHome() {
 let setupTopic = 'silben';
 let setupLevel = 1;
 
+let setupText = null;
+
 function openSetup(topic) {
   const p = profile();
   setupTopic = topic;
-  setupLevel = p.lastLevel[topic] || p.rec[topic] || 1;
+  setupLevel = p.fixLevel || p.lastLevel[topic] || p.rec[topic] || 1;
+  setupText = null;
   renderSetup();
   showScreen('setup');
 }
@@ -418,13 +471,69 @@ function renderSetup() {
     const mid = el('div');
     mid.append(el('div', 'l-name', 'Stern ' + l + ': ' + T.levels[l][0]), el('div', 'l-desc', T.levels[l][1]));
     b.append(el('div', 'l-stars', '⭐'.repeat(l)), mid, el('div', 'l-best', best ? 'Bestes:\n' + starsText(best.stars) : ''));
-    if (p.rec[setupTopic] === l) b.append(el('span', 'l-tip', 'Tipp von Lilli'));
-    b.addEventListener('click', () => { setupLevel = l; sfx.tap(); renderSetup(); });
+    if (p.fixLevel && p.fixLevel !== l) b.disabled = true;
+    else if (p.rec[setupTopic] === l) b.append(el('span', 'l-tip', 'Tipp von Lilli'));
+    b.addEventListener('click', () => { setupLevel = l; setupText = null; sfx.tap(); renderSetup(); });
     box.append(b);
   });
-  const weakCount = buildPool(setupTopic, setupLevel).filter(it => p.weak[it.key]).length;
+  $('lockHint').hidden = !p.fixLevel;
+  $('lockHint').textContent = '🔒 Deine Lehrerin oder dein Lehrer hat Stern ' + p.fixLevel + ' für dich ausgewählt.';
+
+  // Lesetexte: Text auswählen
+  $('textPickCard').hidden = setupTopic !== 'texte';
+  if (setupTopic === 'texte') renderTextPick();
+
+  const pool = buildPool(setupTopic, setupLevel);
+  const inW = p.welt === 'alle' || setupTopic === 'texte' ? 0 : pool.filter(it => inWelt(it, p.welt)).length;
+  $('weltHint').hidden = !inW;
+  $('weltHint').textContent = WELTEN[p.welt].icon + ' ' + inW + (setupTopic === 'pfad' ? ' Geschichten' : setupTopic === 'stolper' || (setupTopic === 'bild' && setupLevel === 3) ? ' Sätze' : ' Wörter') + ' aus der Welt ' + WELTEN[p.welt].name + ' kommen bevorzugt dran.';
+
+  const weakCount = setupTopic === 'texte' ? 0 : pool.filter(it => p.weak[it.key]).length;
   $('weakHint').hidden = !weakCount;
   $('weakHint').textContent = '🔁 ' + weakCount + (weakCount === 1 ? ' schwieriges Wort kommt' : ' schwierige Wörter kommen') + ' wieder dran.';
+}
+
+function textsFor(level) {
+  const p = profile();
+  const all = TEXTE.filter(t => t.stufe === level);
+  if (p.welt === 'alle') return all;
+  const own = all.filter(t => t.welt === p.welt);
+  return own.concat(all.filter(t => t.welt !== p.welt));
+}
+
+function renderTextPick() {
+  const p = profile();
+  const list = textsFor(setupLevel);
+  if (!setupText || !list.some(t => t.id === setupText)) {
+    setupText = (list.find(t => !p.texte[t.id]) || list[0]).id;
+  }
+  const box = $('textPick');
+  box.innerHTML = '';
+  list.forEach(t => {
+    const done = p.texte[t.id];
+    const b = el('button', 'text-item');
+    b.type = 'button';
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', t.id === setupText);
+    const mid = el('div');
+    mid.append(el('div', 'ti-name', t.titel), el('div', 'ti-sub', WELTEN[t.welt].icon + ' ' + WELTEN[t.welt].name));
+    b.append(el('div', 'ti-emoji', t.e), mid, el('div', 'ti-done', done ? starsText(done.stars) : ''));
+    b.addEventListener('click', () => { setupText = t.id; sfx.tap(); renderTextPick(); });
+    box.append(b);
+  });
+}
+
+/* =========================================================
+   Welten
+   ========================================================= */
+function itemText(it) {
+  return it.word || it.s || (it.story ? it.story.join(' ') : '');
+}
+function inWelt(it, welt) {
+  if (!welt || welt === 'alle') return false;
+  const kws = WELTEN[welt].woerter;
+  const tokens = itemText(it).replace(/[#.,!?„“":]/g, ' ').split(/\s+/).filter(Boolean);
+  return tokens.some(t => kws.some(k => t === k || (k.length >= 5 && t.includes(k))));
 }
 
 /* =========================================================
@@ -454,15 +563,22 @@ function buildPool(topic, level) {
   if (topic === 'stolper') {
     return STOLPER_SAETZE[level].map(s => ({ key: s, s }));
   }
+  if (topic === 'pfad') {
+    return GESCHICHTEN[level].map(story => ({ key: story[0], story }));
+  }
   return [];
 }
 
 function pickItems(topic, level) {
   const p = profile();
+  const n = topic === 'pfad' ? PFAD_LEN : ROUND_LEN;
   const pool = buildPool(topic, level);
-  const weak = shuffle(pool.filter(it => p.weak[it.key])).slice(0, 3);
-  const rest = shuffle(pool.filter(it => !weak.includes(it)));
-  return shuffle(weak.concat(rest.slice(0, ROUND_LEN - weak.length)));
+  const weak = shuffle(pool.filter(it => p.weak[it.key])).slice(0, Math.min(3, n - 1));
+  const rest = pool.filter(it => !weak.includes(it));
+  // Wörter aus der gewählten Welt zuerst, dann die übrigen
+  const own = shuffle(rest.filter(it => inWelt(it, p.welt)));
+  const other = shuffle(rest.filter(it => !inWelt(it, p.welt)));
+  return shuffle(weak.concat(own, other).slice(0, n));
 }
 
 /* =========================================================
@@ -477,12 +593,22 @@ function startGame(topic = setupTopic, level = setupLevel) {
   const p = profile();
   p.lastLevel[topic] = level;
   saveState();
+  if (topic === 'texte') {
+    openReading(TEXTE.find(t => t.id === setupText) || textsFor(level)[0]);
+    return;
+  }
   game = {
     topic, level,
     items: pickItems(topic, level),
     i: 0, points: 0, streak: 0, maxStreak: 0,
     results: [], attempts: 0, done: false
   };
+  beginRound();
+}
+
+function beginRound() {
+  const p = profile();
+  const { topic, level } = game;
   $('gameAvatar').textContent = p.avatar;
   $('gameTopic').textContent = TOPICS[topic].name + ' ';
   $('gameTopic').append(el('small', '', '★' + level));
@@ -520,7 +646,7 @@ function showTask() {
   resetTask();
   renderProgress();
   const item = game.items[game.i];
-  const fn = { silben: taskSilben, blitz: taskBlitz, bild: taskBild, stolper: taskStolper }[game.topic];
+  const fn = { silben: taskSilben, blitz: taskBlitz, bild: taskBild, stolper: taskStolper, texte: taskFrage, pfad: taskPfad }[game.topic];
   fn(item);
 }
 
@@ -706,6 +832,168 @@ function taskStolper(item) {
   $('taskShow').append(box);
 }
 
+/* ---------- Lesetexte: Fragen ---------- */
+function taskFrage(item) {
+  $('taskQ').textContent = 'Frage ' + (game.i + 1) + ' zum Text „' + game.text.titel + '“';
+  $('taskShow').append(el('div', 'read-sentence question', item.jn != null ? 'Stimmt das? ' + item.q : item.q));
+  toolBtn('📖 Im Text nachschauen', () => openPanel('text'));
+  if (item.jn != null) {
+    const yes = 'Stimmt ✔';
+    const no = 'Stimmt nicht ✘';
+    choiceButtons([yes, no], item.jn ? yes : no, false);
+  } else {
+    choiceButtons(shuffle([item.a, ...item.d]), item.a, false);
+    $('answers').classList.add('long');
+  }
+}
+
+/* ---------- Lesepfad: Geschichte ordnen ---------- */
+function taskPfad(item) {
+  $('taskQ').textContent = 'Was passiert zuerst? Tippe die Sätze der Reihe nach an.';
+  const done = el('ol', 'story-done');
+  const tiles = el('div', 'story-tiles');
+  let order = shuffle(item.story.map((_, k) => k));
+  if (order.every((v, k) => v === k)) order = order.slice().reverse();
+  let pos = 0;
+  const tileEls = order.map(k => {
+    const t = el('button', 'story-tile', item.story[k]);
+    t.type = 'button';
+    t.addEventListener('click', () => {
+      if (game.done || t.classList.contains('used')) return;
+      if (k === pos) {
+        sfx.tap();
+        t.classList.add('used');
+        done.append(el('li', '', item.story[k]));
+        pos++;
+        if (pos === item.story.length) answer(true);
+      } else {
+        t.classList.remove('wrong');
+        void t.offsetWidth;
+        t.classList.add('wrong');
+        if (answer(false)) {
+          done.innerHTML = '';
+          item.story.forEach(x => done.append(el('li', '', x)));
+          tileEls.forEach(x => x.classList.add('used'));
+        }
+      }
+    });
+    tiles.append(t);
+    return t;
+  });
+  $('taskShow').append(done);
+  $('answers').className = '';
+  $('answers').append(tiles);
+}
+
+/* =========================================================
+   Lesetexte: Lesen
+   ========================================================= */
+let reading = null;
+
+function splitSentences(text) {
+  return text.match(/[^.!?]+[.!?]+[“"]?(\s+|$)/g) || [text];
+}
+function wordCount(t) {
+  return t.teile.join(' ').split(/\s+/).filter(Boolean).length;
+}
+function fmtTime(sec) {
+  const m = Math.floor(sec / 60);
+  const s = Math.round(sec % 60);
+  return m + ':' + String(s).padStart(2, '0');
+}
+
+function openReading(t) {
+  const p = profile();
+  reading = { text: t, part: 0, focus: 0, focusOn: !!reading?.focusOn, big: !!reading?.big, start: 0, sec: 0 };
+  $('readAvatar').textContent = p.avatar;
+  $('readTitle').textContent = t.titel;
+  $('introEmoji').textContent = t.e;
+  $('introTitle').textContent = t.titel;
+  $('introInfo').textContent = WELTEN[t.welt].icon + ' ' + WELTEN[t.welt].name + ' · ' + '⭐'.repeat(t.stufe) + ' · ' + t.teile.length + ' Abschnitte · ' + t.fragen.length + ' Fragen';
+  $('readIntro').hidden = false;
+  $('readBody').hidden = true;
+  $('readDone').hidden = true;
+  renderReadProgress();
+  showScreen('read');
+}
+
+function renderReadProgress() {
+  const box = $('readProgress');
+  box.innerHTML = '';
+  reading.text.teile.forEach((_, k) => {
+    box.append(el('i', !reading.start ? '' : k < reading.part || $('readBody').hidden ? 'ok' : k === reading.part ? 'now' : ''));
+  });
+}
+
+function startReading() {
+  reading.start = Date.now();
+  $('readIntro').hidden = true;
+  $('readBody').hidden = false;
+  renderPart();
+}
+
+function renderPart() {
+  const r = reading;
+  const box = $('readText');
+  box.innerHTML = '';
+  box.classList.toggle('big', r.big);
+  box.classList.toggle('focus', r.focusOn);
+  const sents = splitSentences(r.text.teile[r.part]);
+  sents.forEach((sn, k) => box.append(el('span', 'sent' + (r.focusOn && k === r.focus ? ' on' : ''), sn)));
+  $('focusBtn').setAttribute('aria-pressed', r.focusOn);
+  $('bigBtn').setAttribute('aria-pressed', r.big);
+  $('focusHint').hidden = !r.focusOn;
+  $('readBackBtn').disabled = r.part === 0;
+  $('readBackBtn').style.visibility = r.part === 0 ? 'hidden' : '';
+  $('readNextBtn').textContent = r.part === r.text.teile.length - 1 ? 'Fertig ✔' : 'Weiter ➜';
+  renderReadProgress();
+}
+
+function focusNext() {
+  if (!reading.focusOn) return;
+  const n = $('readText').children.length;
+  if (reading.focus < n - 1) {
+    reading.focus++;
+    [...$('readText').children].forEach((c, k) => c.classList.toggle('on', k === reading.focus));
+  }
+}
+
+function readNext() {
+  const r = reading;
+  if (r.part < r.text.teile.length - 1) {
+    r.part++;
+    r.focus = 0;
+    renderPart();
+    window.scrollTo(0, 0);
+    sfx.tap();
+    return;
+  }
+  r.sec = (Date.now() - r.start) / 1000;
+  const wpm = Math.round(wordCount(r.text) / (r.sec / 60));
+  r.wpm = wpm;
+  $('readBody').hidden = true;
+  $('readDone').hidden = false;
+  $('readTime').textContent = 'Lesezeit: ' + fmtTime(r.sec) + ' Minuten · ' + wpm + ' Wörter pro Minute';
+  if (wpm > 220) $('readTime').textContent += ' – ganz schön schnell! Hast du alles genau gelesen? 😉';
+  renderReadProgress();
+  sfx.good();
+}
+
+function readBack() {
+  if (reading.part > 0) { reading.part--; reading.focus = 0; renderPart(); }
+}
+
+function startQuestions() {
+  const t = reading.text;
+  game = {
+    topic: 'texte', level: t.stufe, text: t, read: { sec: reading.sec, wpm: reading.wpm },
+    items: t.fragen.map(f => Object.assign({ key: null }, f)),
+    i: 0, points: 0, streak: 0, maxStreak: 0,
+    results: [], attempts: 0, done: false
+  };
+  beginRound();
+}
+
 /* ---------- Antwort auswerten ----------
    Gibt true zurück, wenn die Lösung jetzt gezeigt wird (zweiter Fehler). */
 function answer(correct) {
@@ -721,13 +1009,13 @@ function answer(correct) {
       game.maxStreak = Math.max(game.maxStreak, game.streak);
       const mult = game.streak >= 6 ? 3 : game.streak >= 3 ? 2 : 1;
       game.points += 10 * mult;
-      if (p.weak[item.key]) {
+      if (item.key && p.weak[item.key]) {
         p.weak[item.key]--;
         if (p.weak[item.key] <= 0) delete p.weak[item.key];
       }
     } else {
       game.points += 5;
-      p.weak[item.key] = 2;
+      if (item.key) p.weak[item.key] = 2;
     }
     $('points').textContent = game.points;
     $('points').classList.remove('bump');
@@ -739,7 +1027,7 @@ function answer(correct) {
     if (game.topic === 'stolper') addFix(fb, item.fixed);
     sfx.good();
     renderProgress();
-    later(advance, game.topic === 'stolper' ? 2000 : 1200);
+    later(advance, game.topic === 'stolper' || game.topic === 'pfad' ? 2000 : 1200);
     return false;
   }
   game.attempts++;
@@ -753,9 +1041,11 @@ function answer(correct) {
   }
   game.done = true;
   game.results[game.i] = false;
-  p.weak[item.key] = 2;
+  if (item.key) p.weak[item.key] = 2;
   fb.className = 'feedback try';
-  fb.textContent = 'So ist es richtig. Das Wort kommt bald wieder!';
+  fb.textContent = game.topic === 'texte' ? 'So ist es richtig. Schau im Text nach!'
+    : game.topic === 'pfad' ? 'So ist die richtige Reihenfolge.'
+    : 'So ist es richtig. Das kommt bald wieder dran!';
   if (game.topic === 'stolper') addFix(fb, item.fixed);
   sfx.try();
   renderProgress();
@@ -788,8 +1078,10 @@ let lastRound = null;
 function endGame() {
   const p = profile();
   const mistakes = game.results.filter(r => r === false).length;
-  const stars = mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1;
+  const n = game.items.length;
+  const stars = mistakes === 0 ? 3 : mistakes <= (n >= 8 ? 2 : 1) ? 2 : 1;
   const rewards = [];
+  const welt = game.topic === 'texte' ? game.text.welt : p.welt;
 
   let bonus = 0;
   if (p.lastDay !== today()) {
@@ -813,6 +1105,19 @@ function endGame() {
     p.best[key] = { stars: Math.max(stars, best.stars), points: Math.max(game.points, best.points) };
   }
 
+  if (game.topic === 'texte') {
+    const t = game.text;
+    const old = p.texte[t.id];
+    const r = game.read;
+    rewards.push(['time', '⏱️ Lesezeit ' + fmtTime(r.sec) + ' · ' + r.wpm + ' Wörter pro Minute']);
+    if (old && old.wpm && r.wpm > old.wpm && r.wpm <= 220) rewards.push(['time', '🚀 Schneller als beim letzten Mal (' + old.wpm + ' Wörter pro Minute)!']);
+    p.texte[t.id] = { stars: Math.max(stars, old ? old.stars : 0), wpm: r.wpm, sec: Math.round(r.sec), day: today(), times: (old ? old.times : 0) + 1 };
+  }
+  if (welt !== 'alle' && !p.welten.includes(welt)) p.welten.push(welt);
+  const right = game.results.filter(Boolean).length;
+  p.log.unshift({ d: today(), t: game.topic, l: game.level, s: stars, r: right, n, w: welt, x: game.text ? game.text.id : undefined, wpm: game.read ? game.read.wpm : undefined });
+  p.log = p.log.slice(0, 40);
+
   const after = travelIndex(p.stars);
   for (let k = before + 1; k <= after; k++) {
     rewards.push(['travel', REISE[k].e + ' Du bist jetzt in ' + REISE[k].name + '! ' + REISE[k].text]);
@@ -825,12 +1130,22 @@ function endGame() {
     }
   });
 
-  // Stufenempfehlung
+  // Stufenempfehlung und automatische Anpassung
   let adv = null;
-  if (stars === 3 && game.level < 3) adv = game.level + 1;
-  if (stars === 1 && game.level > 1) adv = game.level - 1;
-  if (adv) p.rec[game.topic] = adv;
-  else if (stars >= 2) p.rec[game.topic] = game.level;
+  let auto = false;
+  if (!p.fixLevel) {
+    if (stars === 3 && game.level < 3) adv = game.level + 1;
+    if (stars === 1 && game.level > 1) adv = game.level - 1;
+    if (adv) p.rec[game.topic] = adv;
+    else if (stars >= 2) p.rec[game.topic] = game.level;
+    const hist = (p.hist[game.topic] || []).concat({ l: game.level, s: stars }).slice(-2);
+    p.hist[game.topic] = hist;
+    if (adv && hist.length === 2 && hist.every(h => h.l === game.level && h.s === stars)) {
+      auto = true;
+      p.lastLevel[game.topic] = adv;
+      p.hist[game.topic] = [];
+    }
+  }
 
   saveState();
   lastRound = { topic: game.topic, level: game.level };
@@ -839,7 +1154,6 @@ function endGame() {
   const st = $('resultStars');
   st.innerHTML = '';
   for (let k = 1; k <= 3; k++) st.append(el('span', k <= stars ? '' : 'off', '⭐'));
-  const right = game.results.filter(Boolean).length;
   $('resultLine').textContent = right + ' von ' + game.items.length + ' gleich richtig · ' + game.points + ' Punkte';
   const rw = $('rewards');
   rw.innerHTML = '';
@@ -849,12 +1163,22 @@ function endGame() {
   const advBtn = $('advBtn');
   advice.hidden = advBtn.hidden = !adv;
   if (adv) {
-    advice.textContent = adv > game.level
-      ? '🦉 Lilli meint: Das war super! Probier doch einmal Stern ' + adv + '.'
-      : '🦉 Lilli meint: Übe noch ein bisschen auf Stern ' + adv + ', dann geht es leichter.';
-    advBtn.textContent = 'Stern ' + adv + ' spielen ' + '⭐'.repeat(adv);
-    advBtn.onclick = () => startGame(lastRound.topic, adv);
+    if (auto) {
+      advice.textContent = adv > game.level
+        ? '⬆️ Zweimal 3 Sterne! Lilli stuft dich hinauf: Ab jetzt übst du hier auf Stern ' + adv + '.'
+        : '⬇️ Lilli stellt dich auf Stern ' + adv + ' zurück. Dort übst du noch ein bisschen, dann geht es wieder hinauf.';
+    } else {
+      advice.textContent = adv > game.level
+        ? '🦉 Lilli meint: Das war super! Probier doch einmal Stern ' + adv + '.'
+        : '🦉 Lilli meint: Übe noch ein bisschen auf Stern ' + adv + ', dann geht es leichter.';
+    }
+    advBtn.textContent = 'Stern ' + adv + ' ' + (game.topic === 'texte' ? 'lesen ' : 'spielen ') + '⭐'.repeat(adv);
+    advBtn.onclick = () => {
+      if (lastRound.topic === 'texte') { profile().lastLevel.texte = adv; openSetup('texte'); }
+      else startGame(lastRound.topic, adv);
+    };
   }
+  $('againBtn').textContent = game.topic === 'texte' ? 'Nächster Text 📖' : 'Nochmal 🔁';
 
   showScreen('result');
   if (stars === 3 || after > before) { sfx.win(); confetti(); }
@@ -878,6 +1202,12 @@ function openPanel(kind) {
       grid.append(d);
     });
     body.append(grid);
+  } else if (kind === 'text') {
+    const t = game.text;
+    $('panelTitle').textContent = t.e + ' ' + t.titel;
+    const box = el('div', 'panel-text');
+    t.teile.forEach(x => box.append(el('p', '', x)));
+    body.append(box);
   } else {
     $('panelTitle').textContent = '🗺️ Lesereise durch Österreich';
     const idx = travelIndex(p.stars);
@@ -900,6 +1230,253 @@ function openPanel(kind) {
 function closePanel() { $('overlay').hidden = true; }
 
 /* =========================================================
+   Lehrkraft-Ansicht (PIN, nur lokal)
+   ========================================================= */
+let pinBuf = '';
+let pinMode = 'enter';
+let pinFirst = '';
+let teacherOpen = false;
+let teacherKid = null;
+let addFromTeacher = false;
+
+function pinHash(pin) {
+  let h = 5381;
+  for (const c of 'lesetrainer:' + pin) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0;
+  return h.toString(36);
+}
+function fmtDay(d) {
+  if (!d) return '–';
+  const [y, m, dd] = d.split('-');
+  return dd + '.' + m + '.' + (y !== String(new Date().getFullYear()) ? y : '');
+}
+
+function openTeacher() {
+  delete document.documentElement.dataset.welt;
+  if (teacherOpen) { showTeacherBody(); showScreen('teacher'); return; }
+  pinBuf = '';
+  pinMode = state.pin ? 'enter' : 'new';
+  $('pinCard').hidden = false;
+  $('teacherBody').hidden = true;
+  renderPin();
+  showScreen('teacher');
+}
+
+function renderPin(msg) {
+  $('pinTitle').textContent = pinMode === 'enter' ? 'PIN eingeben' : pinMode === 'new' ? 'Neuen PIN festlegen' : 'PIN wiederholen';
+  $('pinInfo').textContent = msg || (pinMode === 'enter'
+    ? 'Die Lehrkraft-Ansicht ist mit einem PIN geschützt.'
+    : pinMode === 'new' ? 'Wähle 4 Ziffern. Damit öffnest du später die Lehrkraft-Ansicht.' : 'Bitte gib den PIN noch einmal ein.');
+  const dots = $('pinDots');
+  dots.innerHTML = '';
+  for (let k = 0; k < 4; k++) dots.append(el('i', k < pinBuf.length ? 'on' : ''));
+  const pad = $('pinPad');
+  if (!pad.children.length) {
+    ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].forEach(k => {
+      const b = el('button', 'pin-key', k);
+      b.type = 'button';
+      if (!k) b.style.visibility = 'hidden';
+      b.addEventListener('click', () => pinKey(k));
+      pad.append(b);
+    });
+  }
+}
+
+function pinKey(k) {
+  if (k === '⌫') { pinBuf = pinBuf.slice(0, -1); renderPin(); return; }
+  if (pinBuf.length >= 4) return;
+  pinBuf += k;
+  sfx.tap();
+  renderPin();
+  if (pinBuf.length < 4) return;
+  const buf = pinBuf;
+  pinBuf = '';
+  setTimeout(() => {
+    if (pinMode === 'enter') {
+      if (pinHash(buf) === state.pin) unlockTeacher();
+      else { sfx.try(); renderPin('Falscher PIN. Bitte noch einmal.'); }
+    } else if (pinMode === 'new') {
+      pinFirst = buf;
+      pinMode = 'confirm';
+      renderPin();
+    } else {
+      if (buf === pinFirst) {
+        state.pin = pinHash(buf);
+        saveState();
+        toast('🔑 PIN gespeichert');
+        unlockTeacher();
+      } else {
+        pinMode = 'new';
+        sfx.try();
+        renderPin('Die beiden PINs waren verschieden. Bitte neu festlegen.');
+      }
+    }
+  }, 150);
+}
+
+function unlockTeacher() {
+  teacherOpen = true;
+  showTeacherBody();
+}
+
+function showTeacherBody() {
+  $('pinCard').hidden = true;
+  $('teacherBody').hidden = false;
+  renderTeacher();
+}
+
+function renderTeacher() {
+  const tbl = $('classTable');
+  tbl.innerHTML = '';
+  const head = el('tr');
+  ['Kind', '⭐', 'Runden', 'Texte', 'Zuletzt', 'Stufe'].forEach(h => head.append(el('th', '', h)));
+  tbl.append(head);
+  if (!state.profiles.length) {
+    const tr = el('tr');
+    const td = el('td', '', 'Noch keine Kinder angelegt.');
+    td.colSpan = 6;
+    tr.append(td);
+    tbl.append(tr);
+  }
+  state.profiles.forEach(p => {
+    const tr = el('tr', p.id === teacherKid ? 'sel' : '');
+    tr.append(el('td', 'kid', p.avatar + ' ' + p.name), el('td', '', p.stars), el('td', '', p.rounds),
+      el('td', '', Object.keys(p.texte).length), el('td', '', fmtDay(p.lastDay)),
+      el('td', '', p.fixLevel ? '🔒 ★' + p.fixLevel : 'auto'));
+    tr.addEventListener('click', () => { teacherKid = teacherKid === p.id ? null : p.id; renderTeacher(); });
+    tbl.append(tr);
+  });
+  renderKidDetail();
+}
+
+function renderKidDetail() {
+  const box = $('kidDetail');
+  box.innerHTML = '';
+  const p = state.profiles.find(x => x.id === teacherKid);
+  if (!p) return;
+  const card = el('section', 'card kid-card');
+  const head = el('div', 'kid-head');
+  head.append(el('div', 'avatar mid', p.avatar));
+  const hn = el('div');
+  hn.append(el('h2', '', p.name), el('div', 'hint', p.stars + ' Sterne · ' + p.rounds + ' Runden · an ' + p.days + (p.days === 1 ? ' Tag' : ' Tagen') + ' gelesen · ' + p.badges.length + ' Abzeichen'));
+  head.append(hn);
+  card.append(head);
+
+  // Stufe
+  card.append(el('h3', '', 'Schwierigkeit'));
+  const seg = el('div', 'segmented four');
+  [[0, 'Automatisch'], [1, '★1 fest'], [2, '★2 fest'], [3, '★3 fest']].forEach(([v, label]) => {
+    const b = el('button', '', label);
+    b.type = 'button';
+    b.setAttribute('aria-checked', p.fixLevel === v);
+    b.addEventListener('click', () => { p.fixLevel = v; saveState(); renderTeacher(); });
+    seg.append(b);
+  });
+  card.append(seg);
+  card.append(el('p', 'hint', p.fixLevel ? 'Das Kind kann nur Stern ' + p.fixLevel + ' wählen.' : 'Lilli stuft nach zwei Runden mit 3 Sternen hinauf und nach zwei Runden mit 1 Stern hinunter.'));
+
+  // Übungen
+  card.append(el('h3', '', 'Beste Sterne je Übung'));
+  const t = el('table', 'mini-table');
+  const hr = el('tr');
+  ['Übung', 'Stern 1', 'Stern 2', 'Stern 3'].forEach(h => hr.append(el('th', '', h)));
+  t.append(hr);
+  TOPIC_IDS.forEach(id => {
+    const tr = el('tr');
+    tr.append(el('td', '', TOPICS[id].icon + ' ' + TOPICS[id].name));
+    [1, 2, 3].forEach(l => {
+      const b = p.best[id + '-' + l];
+      tr.append(el('td', b ? 'stars' : 'muted', b ? starsText(b.stars) : '–'));
+    });
+    t.append(tr);
+  });
+  card.append(t);
+
+  // Lesetexte
+  const read = Object.entries(p.texte);
+  card.append(el('h3', '', 'Lesetexte (' + read.length + ' von ' + TEXTE.length + ')'));
+  if (read.length) {
+    const tt = el('table', 'mini-table');
+    const h2 = el('tr');
+    ['Text', 'Sterne', 'Wörter/Min.', 'Mal', 'Zuletzt'].forEach(h => h2.append(el('th', '', h)));
+    tt.append(h2);
+    read.forEach(([id, r]) => {
+      const tx = TEXTE.find(x => x.id === id);
+      if (!tx) return;
+      const tr = el('tr');
+      tr.append(el('td', '', tx.e + ' ' + tx.titel + ' ★' + tx.stufe), el('td', 'stars', starsText(r.stars)),
+        el('td', '', r.wpm > 220 ? r.wpm + ' ⚡' : r.wpm), el('td', '', r.times || 1), el('td', '', fmtDay(r.day)));
+      tt.append(tr);
+    });
+    card.append(tt);
+    if (read.some(([, r]) => r.wpm > 220)) card.append(el('p', 'hint', '⚡ Über 220 Wörter pro Minute: Der Text wurde vermutlich nur überflogen.'));
+  } else card.append(el('p', 'hint', 'Noch kein Lesetext gelesen.'));
+
+  // Schwierige Wörter
+  const weak = Object.keys(p.weak);
+  card.append(el('h3', '', 'Übt noch (' + weak.length + ')'));
+  if (weak.length) {
+    const chips = el('div', 'weak-chips');
+    weak.forEach(w => {
+      const story = Object.values(GESCHICHTEN).flat().find(g => g[0] === w);
+      let txt = w.replace('#', '');
+      if (story) txt = '🧩 ' + txt;
+      if (txt.length > 48) txt = txt.slice(0, 46) + '…';
+      chips.append(el('span', 'chip', txt));
+    });
+    card.append(chips);
+  } else card.append(el('p', 'hint', 'Keine offenen Wörter.'));
+
+  // Letzte Runden
+  card.append(el('h3', '', 'Letzte Runden'));
+  if (p.log.length) {
+    const ul = el('ul', 'log');
+    p.log.slice(0, 10).forEach(e => {
+      const T = TOPICS[e.t];
+      let line = fmtDay(e.d) + ' · ' + (T ? T.name : e.t) + ' ★' + e.l + ' · ' + e.r + '/' + e.n + ' richtig · ' + starsText(e.s);
+      if (e.x) { const tx = TEXTE.find(x => x.id === e.x); if (tx) line += ' · ' + tx.titel + ' (' + e.wpm + ' W/Min.)'; }
+      ul.append(el('li', '', line));
+    });
+    card.append(ul);
+  } else card.append(el('p', 'hint', 'Noch keine Runde gespielt.'));
+
+  // Löschen
+  const del = el('button', 'btn btn-soft danger', '🗑️ Profil von ' + p.name + ' löschen');
+  del.type = 'button';
+  del.addEventListener('click', () => {
+    if (del.dataset.sure) {
+      state.profiles = state.profiles.filter(x => x.id !== p.id);
+      if (state.current === p.id) state.current = null;
+      teacherKid = null;
+      saveState();
+      renderTeacher();
+    } else {
+      del.dataset.sure = '1';
+      del.textContent = 'Wirklich löschen? Nochmal tippen.';
+    }
+  });
+  card.append(del);
+  box.append(card);
+}
+
+function initTeacher() {
+  $('teacherBtn').addEventListener('click', openTeacher);
+  $('teacherBackBtn').addEventListener('click', () => { teacherOpen = false; state.current = null; saveState(); goHome(); });
+  $('changePinBtn').addEventListener('click', () => {
+    pinMode = 'new';
+    pinBuf = '';
+    $('pinCard').hidden = false;
+    $('teacherBody').hidden = true;
+    renderPin();
+  });
+  $('addKidBtn').addEventListener('click', () => {
+    addFromTeacher = true;
+    renderProfiles();
+    showScreen('profiles');
+    openNewProfile();
+  });
+}
+
+/* =========================================================
    Start
    ========================================================= */
 function renderSoundBtn() {
@@ -912,6 +1489,7 @@ function init() {
 
   $('newProfileBtn').addEventListener('click', openNewProfile);
   $('cancelProfileBtn').addEventListener('click', () => {
+    if (addFromTeacher) { addFromTeacher = false; showTeacherBody(); showScreen('teacher'); return; }
     if (state.profiles.length) { $('newProfileCard').hidden = true; $('newProfileBtn').hidden = false; }
   });
   $('saveProfileBtn').addEventListener('click', saveNewProfile);
@@ -929,7 +1507,19 @@ function init() {
   $('startBtn').addEventListener('click', () => startGame());
   $('quitBtn').addEventListener('click', quitGame);
   $('nextBtn').addEventListener('click', advance);
-  $('againBtn').addEventListener('click', () => startGame(lastRound.topic, lastRound.level));
+  $('againBtn').addEventListener('click', () => {
+    if (lastRound.topic === 'texte') openSetup('texte');
+    else startGame(lastRound.topic, lastRound.level);
+  });
+  $('readQuitBtn').addEventListener('click', goHome);
+  $('readStartBtn').addEventListener('click', startReading);
+  $('readNextBtn').addEventListener('click', readNext);
+  $('readBackBtn').addEventListener('click', readBack);
+  $('readText').addEventListener('click', focusNext);
+  $('focusBtn').addEventListener('click', () => { reading.focusOn = !reading.focusOn; reading.focus = 0; renderPart(); });
+  $('bigBtn').addEventListener('click', () => { reading.big = !reading.big; renderPart(); });
+  $('toQuestionsBtn').addEventListener('click', startQuestions);
+  initTeacher();
   $('homeBtn').addEventListener('click', goHome);
 
   goHome();
